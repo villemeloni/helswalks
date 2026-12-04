@@ -1,2 +1,21 @@
-# helswalks
-HelsinkiWalks
+# HelsWalks uudelleen
+
+Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopas
+(HelsWalks)" uusi versio mobiiliverkkosovelluksena.
+
+* `index.html` – sovellus (aikabudjetti, teemat, kohteiden valinta ja reitin järjestys)
+* `data/kohteet.json` – kohteet avoimista rajapinnoista, lähteineen
+* `tools/build_data.py` – skripti, joka hakee datan (`python3 tools/build_data.py`)
+* `.github/workflows/paivita-data.yml` – sama GitHubissa: Actions → "Päivitä kohdedata" → Run workflow
+* `docs/opastekstit.md` – suunnitelma Clauden kirjoittamille opasteksteille
+* `vendor/leaflet` – karttakirjasto Leaflet 1.9.4 (BSD-2-lisenssi)
+
+## Lähteet
+
+| Aineisto | Rajapinta | Lisenssi |
+|---|---|---|
+| Julkiset taideteokset (HAM), museot, kirkot | Palvelukartta `api.hel.fi/servicemap/v2` (palvelut 767, 961, 314) | CC BY 4.0 |
+| Asemakaavoissa suojellut rakennukset | `kartta.hel.fi` WFS `avoindata:Asemakaavoissa_suojellut_rakennukset_alue` | CC BY 4.0 |
+| Rakennusten valmistumisvuosi, kerrosluku | `kartta.hel.fi` WFS `avoindata:Rakennukset_piste_rekisteritiedot` | CC BY 4.0 |
+| Historialliset valokuvat | Finna `api.finna.fi/v1/search`, vain PDM, CC0, CC BY ja CC BY-SA | kuvakohtainen |
+| Taustakartta | OpenStreetMap | ODbL |
