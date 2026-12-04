@@ -20,3 +20,4 @@ Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopa
 | Historialliset valokuvat | Finna `api.finna.fi/v1/search`, vain PDM, CC0, CC BY ja CC BY-SA. Finna estää palvelinhaut (myös GitHub Actions), joten sovellus hakee kuvat selaimessa reitin kohteille. | kuvakohtainen |
 | Osoitehaku (sovelluksessa) | Palvelukartan haku `api.hel.fi/servicemap/v2/search` | CC BY 4.0 |
 | Taustakartta | OpenStreetMap | ODbL |
+| Kävelyreititys (sovelluksessa) | FOSSGIS OSRM `routing.openstreetmap.de/routed-foot` (trip). Selaimesta tulevat haut rajoitettu n. yhteen 10 sekunnissa. Vaihdettavissa `ROUTER`-oliossa (`index.html`). | ODbL (OSM) |
