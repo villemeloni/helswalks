@@ -211,13 +211,14 @@ function factHtml(p,f){const long=f.text.length>320;
   const body=long?`<details><summary>${esc(f.text.slice(0,200).replace(/\s+\S*$/,""))}… Lue lisää</summary>${esc(f.text)}</details>`:esc(f.text);
   return `<div class="fact">${body}${srcLine(p,f.source)}</div>`}
 function photosHtml(p){const list=p.photos||finnaCache[p.id];if(!list?.length)return"";
-  return `<div class="photos">${list.map(ph=>`<figure><a href="${esc(ph.record)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(ph.image)}" alt="${esc(ph.title)}"></a><figcaption>${esc(ph.title)}${ph.year?", "+esc(ph.year):""}. ${ph.author?"Kuva: "+esc(ph.author)+". ":""}${esc(ph.organisation||"")} · ${esc(ph.license)} · <a href="${esc(ph.record)}" target="_blank" rel="noopener">Finna</a></figcaption></figure>`).join("")}</div>`}
+  const short=t=>{t=String(t||"");return t.length>140?t.slice(0,140).replace(/\s+\S*$/,"")+"…":t};
+  return `<div class="photos">${list.map(ph=>`<figure><a href="${esc(ph.record)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(ph.image)}" alt="${esc(short(ph.title))}"></a><figcaption>${esc(short(ph.title))}${ph.year?", "+esc(ph.year):""}. ${ph.author?"Kuva: "+esc(ph.author)+". ":""}${esc(ph.organisation||"")} · ${ph.licenseUrl?`<a href="${esc(ph.licenseUrl)}" target="_blank" rel="noopener">${esc(ph.license)}</a>`:esc(ph.license)} · <a href="${esc(ph.record)}" target="_blank" rel="noopener">Finna</a>${ph.terms?`<details><summary>Käyttöehdot</summary>${esc(ph.terms)}</details>`:""}</figcaption></figure>`).join("")}</div>`}
 
 // ---- Finna-kuvat haetaan selaimessa reitin kohteille (palvelimelta haku on estetty).
 // Vain avoimesti lisensoidut kuvat (sama lista kuin tools/build_data.py:ssä).
 const OPEN_LIC=["PDM","CC0","CC BY 4.0","CC BY-SA 4.0","CC BY 3.0","CC BY-SA 3.0"];
 const licOk=l=>OPEN_LIC.some(o=>(l||"").trim()===o||(l||"").trim().startsWith(o+" "));
-const finnaCache=JSON.parse(sessionStorage.getItem("finna2")||"{}");let finnaFail=0;const finnaPending=new Set();
+const finnaCache=JSON.parse(sessionStorage.getItem("finna3")||"{}");let finnaFail=0;const finnaPending=new Set();
 // Hyväksyy pisteen tai pienen alueen (enintään n. 150 m) alle 60 m päässä kohteesta.
 // Isot aluerajaukset (esim. koko Helsinki) hylätään, koska ne eivät kerro kuvan paikkaa.
 function geoNear(g,p){
@@ -232,22 +233,32 @@ function geoNear(g,p){
   const lo={lon:Math.min(...xs),lat:Math.min(...ys)},hi={lon:Math.max(...xs),lat:Math.max(...ys)};
   if(dist(lo,hi)>150)return false;
   return dist(p,{lon:(lo.lon+hi.lon)/2,lat:(lo.lat+hi.lat)/2})<60}
-async function finnaFor(p){
-  const dx=0.0008,dy=0.0004;  // n. 45 m kohteen ympärillä
-  const q=new URLSearchParams({lookfor:"",type:"AllFields",limit:"20",lng:"fi"});
-  q.append("filter[]",`~location_geo:"Intersects(ENVELOPE(${p.lon-dx},${p.lon+dx},${p.lat+dy},${p.lat-dy}))"`);
+// Hakutavat: ensin vain kohteen lähellä kokonaan olevat sijainnit (IsWithin). Jos Finna ei
+// hyväksy sitä, varalla geofilt, joka on todettu toimivaksi (finna-testi.html, 4.12.2026).
+// Intersects-haku ei kelpaa: siihen osuvat myös koko Helsingin kattavat aluerajaukset.
+function finnaQuery(p,geo){
+  const dx=0.0009,dy=0.00045;  // n. 50 m kohteen ympärillä
+  const q=new URLSearchParams({lookfor:"",type:"AllFields",limit:"50",lng:"fi"});
+  q.append("filter[]",geo==="within"?`location_geo:"IsWithin(ENVELOPE(${p.lon-dx},${p.lon+dx},${p.lat+dy},${p.lat-dy}))"`:`{!geofilt sfield=location_geo pt=${p.lat},${p.lon} d=0.06}`);
   q.append("filter[]",'~format:"0/Image/"');
   for(const f of ["id","title","year","images","imageRights","geoLocations","nonPresenterAuthors","buildings"])q.append("field[]",f);
-  const r=await fetch("https://api.finna.fi/v1/search?"+q);if(!r.ok)throw new Error("Finna "+r.status);
-  const d=await r.json(),out=[];
+  return "https://api.finna.fi/v1/search?"+q}
+let finnaMode="within";
+async function finnaFor(p){
+  let d=null;
+  if(finnaMode==="within"){const r=await fetch(finnaQuery(p,"within"));
+    if(r.ok){d=await r.json();if(d.status!=="OK")d=null}
+    if(!d)finnaMode="geofilt"}
+  if(!d||!d.resultCount){const r=await fetch(finnaQuery(p,"geofilt"));if(!r.ok)throw new Error("Finna "+r.status);d=await r.json()}
+  const out=[];
   for(const rec of d.records||[]){
     if(!rec.images?.length||!licOk(rec.imageRights?.copyright))continue;
-    // vain pistemäinen sijainti kohteen lähellä; pelkkä aluerajaus (esim. "Helsinki") ei kelpaa
-    const pt=(rec.geoLocations||[]).some(g=>geoNear(g,p));
-    if(!pt)continue;
-    const img=rec.images[0];
+    // vain tarkka sijainti kohteen lähellä; pelkkä aluerajaus (esim. "Helsinki") ei kelpaa
+    if(!(rec.geoLocations||[]).some(g=>geoNear(g,p)))continue;
+    const img=rec.images[0],rt=rec.imageRights;
     out.push({title:rec.title,year:rec.year,author:(rec.nonPresenterAuthors||[]).map(a=>a.name).filter(Boolean).join(", ")||null,
-      organisation:rec.buildings?.[0]?.translated,license:rec.imageRights.copyright,
+      organisation:rec.buildings?.[0]?.translated,license:rt.copyright,licenseUrl:rt.link||null,
+      terms:[].concat(rt.description||[]).join(" ").trim()||null,
       image:img.startsWith("/")?"https://api.finna.fi"+img:img,record:"https://www.finna.fi/Record/"+encodeURIComponent(rec.id)});
     if(out.length>=3)break}
   return out}
@@ -257,7 +268,7 @@ async function loadFinna(){
   let k=0;
   const worker=async()=>{while(k<want.length){const [p]=want[k++];
     try{finnaCache[p.id]=await finnaFor(p);finnaFail=0}catch(e){finnaFail++;console.warn(e);continue}finally{finnaPending.delete(p.id)}
-    sessionStorage.setItem("finna2",JSON.stringify(finnaCache));
+    sessionStorage.setItem("finna3",JSON.stringify(finnaCache));
     const i=route.indexOf(p),el=document.getElementById("ph-"+i);
     if(el&&finnaCache[p.id].length)el.innerHTML=photosHtml(p)}};
   await Promise.all([worker(),worker(),worker()]);

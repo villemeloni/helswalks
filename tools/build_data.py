@@ -282,7 +282,7 @@ def finna_photos(bbox):
     while page <= 20:
         params = {
             "lookfor": "", "type": "AllFields", "limit": 100, "page": page, "lng": "fi",
-            "filter[]": [f'~location_geo:"Intersects(ENVELOPE({minx},{maxx},{maxy},{miny}))"', '~format:"0/Image/"'],
+            "filter[]": [f'location_geo:"IsWithin(ENVELOPE({minx},{maxx},{maxy},{miny}))"', '~format:"0/Image/"'],
             "field[]": fields,
         }
         data = get_json(FINNA, params)
