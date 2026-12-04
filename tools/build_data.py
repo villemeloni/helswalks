@@ -445,6 +445,17 @@ def main():
                 except FileNotFoundError:
                     pass
 
+    # Säilytetään aiempi Wikidata-yhdistäminen (tools/link_wikidata.py), jos sitä ei ajeta uudelleen.
+    try:
+        old = {p["id"]: p for p in json.load(open(a.out, encoding="utf-8"))["pois"]}
+        for p in pois:
+            o = old.get(p["id"])
+            if o and o.get("wikidata"):
+                p["wikidata"] = o["wikidata"]
+                p["links"] = p.get("links", []) + [l for l in o.get("links", []) if l.get("label") == "Wikidata"]
+    except (FileNotFoundError, KeyError, ValueError):
+        pass
+
     for p in pois:
         p.pop("vtj_prt", None)
         if not p.get("photos"):

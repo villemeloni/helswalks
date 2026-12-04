@@ -177,7 +177,7 @@ footer a{color:inherit}
 
 <footer>
   <p><b>Aineisto.</b> <span id="dataInfo">Ladataan…</span> Kohteiden tekstit ovat lähteistä sellaisinaan, ja jokaisen tiedon alla näkyy sen lähde. Sovellus ei keksi kohteista tietoja.</p>
-  <p>Lähteet: <a href="https://palvelukartta.hel.fi/" target="_blank" rel="noopener">Helsingin palvelukartta</a> (julkiset taideteokset, HAM; museot; kirkot), <a href="https://kartta.hel.fi/" target="_blank" rel="noopener">Helsingin karttapalvelun avoin data</a> (asemakaavoissa suojellut rakennukset, rakennusrekisteri), <a href="https://www.finna.fi/" target="_blank" rel="noopener">Finna</a> ja <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a> (vain avoimesti lisensoidut kuvat; kuvaaja ja lisenssi näkyvät kuvan alla). Lisenssi CC BY 4.0, ellei kuvan kohdalla toisin mainita. Kartta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMapin tekijät</a>. Kävelyreititys <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a> (OSRM, OpenStreetMap-aineisto).</p>
+  <p>Lähteet: <a href="https://palvelukartta.hel.fi/" target="_blank" rel="noopener">Helsingin palvelukartta</a> (julkiset taideteokset, HAM; museot; kirkot), <a href="https://kartta.hel.fi/" target="_blank" rel="noopener">Helsingin karttapalvelun avoin data</a> (asemakaavoissa suojellut rakennukset, rakennusrekisteri), <a href="https://www.finna.fi/" target="_blank" rel="noopener">Finna</a>, <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a> ja <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> (vain avoimesti lisensoidut kuvat; kuvaaja ja lisenssi näkyvät kuvan alla). Lisenssi CC BY 4.0, ellei kuvan kohdalla toisin mainita. Kartta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMapin tekijät</a>. Kävelyreititys <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a> (OSRM, OpenStreetMap-aineisto).</p>
   <p><b>Alkuperäinen kokeilu.</b> Tekoälyavusteinen kävelykierrosopas (HelsWalks), Kokeilukiihdyttämö 2021: <a href="https://kokeilukiihdyttamo.hel.fi/results/25" target="_blank" rel="noopener">kokeilun tulokset</a>.</p>
   <details><summary>Mitä eroa vuoden 2021 prototyyppiin?</summary>
   <table class="stack"><thead><tr><th>Ominaisuus</th><th>2021</th><th>Tämä versio</th></tr></thead><tbody>
@@ -372,7 +372,7 @@ function photosHtml(p){const list=[...(p.photos||[]).map(ph=>({...ph,near:0})),.
 const OPEN_LIC=["PDM","CC0","CC BY 4.0","CC BY-SA 4.0","CC BY 3.0","CC BY-SA 3.0"];  // Finna (sama lista kuin tools/build_data.py:ssä)
 const licOk=l=>OPEN_LIC.some(o=>(l||"").trim()===o||(l||"").trim().startsWith(o+" "));
 const commonsLicOk=l=>/^(cc0|public domain|pdm?\b|cc[ -]by(-sa)?[ -]\d(\.\d)?)/i.test((l||"").trim());
-const photoCache=JSON.parse(sessionStorage.getItem("kuvat1")||"{}");let photoFail=new Set();const photoPending=new Set();
+const photoCache=JSON.parse(sessionStorage.getItem("kuvat2")||"{}");let photoFail=new Set();const photoPending=new Set();
 // Kuvan sijainti: piste tai pieni alue (enintään n. 150 m), palauttaa keskipisteen.
 // Isot aluerajaukset (esim. koko Helsinki) hylätään, koska ne eivät kerro kuvan paikkaa.
 function geoCenter(g){
@@ -397,20 +397,20 @@ const mentions=(p,title)=>{const t=String(title||"").toLowerCase();return stems(
 function photoOwners(){
   const best={};
   for(const p of route)for(const ph of photoCache[p.id]||[]){
-    const k=[mentions(p,ph.title)?0:1,crow(p,ph)];
+    const k=[ph.rank!=null?-1:mentions(p,ph.title)?0:1,crow(p,ph)];
     const b=best[ph.record];if(!b||k[0]<b.k[0]||(k[0]===b.k[0]&&k[1]<b.k[1]))best[ph.record]={id:p.id,k}}
   return best}
 let owners={};
 function photosFor(p){
   return (photoCache[p.id]||[]).filter(ph=>owners[ph.record]?.id===p.id)
-    .map(ph=>({...ph,near:mentions(p,ph.title)?0:Math.max(1,crow(p,ph))}))
-    .sort((a,b)=>(a.near?1:0)-(b.near?1:0)||(a.source==="Finna"?0:1)-(b.source==="Finna"?0:1)||a.near-b.near).slice(0,4)}
+    .map(ph=>({...ph,near:ph.rank!=null||mentions(p,ph.title)?0:Math.max(1,crow(p,ph))}))
+    .sort((a,b)=>(a.near?1:0)-(b.near?1:0)||(a.rank??9)-(b.rank??9)||(a.source==="Finna"?0:1)-(b.source==="Finna"?0:1)||a.near-b.near).slice(0,4)}
 
 // -- Finna
 // Koordinaattihaku: ensin vain kohteen lähellä kokonaan olevat sijainnit (IsWithin), varalla geofilt
 // (molemmat todettu toimiviksi finna-testi.html:llä). Intersects ei kelpaa: siihen osuvat myös koko
 // Helsingin kattavat aluerajaukset.
-const FINNA_FIELDS=["id","title","year","images","imageRights","geoLocations","nonPresenterAuthors","buildings"];
+const FINNA_FIELDS=["id","title","year","images","imageRights","geoLocations","nonPresenterAuthors","buildings","subjects"];
 function finnaUrl(params,filters){
   const q=new URLSearchParams({type:"AllFields",limit:"50",lng:"fi",...params});
   for(const f of [...filters,'~format:"0/Image/"'])q.append("filter[]",f);
@@ -426,6 +426,9 @@ function nameTerm(p){
   if(p.type==="rakennus")return /\d/.test(n)?n:null;
   if(p.type==="kirkko"||p.type==="museo"||n.length>=12)return wordStems(n).length?n:null;
   return null}
+// Asiasanahaku sallii myös taideteosten nimet (vähintään 8 merkkiä), koska asiasana on tarkka.
+function subjectTerm(p){const n=String(p.name).split(" / ")[0].replace(/["”]/g,"").trim();
+  return nameTerm(p)||(p.type==="taide"&&n.length>=8&&wordStems(n).length?n:null)}
 function nameMatches(p,term,title){
   const t=String(title||"").toLowerCase();
   if(p.type==="rakennus")return new RegExp(term.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?!\\d)").test(t);
@@ -457,6 +460,22 @@ async function finnaFor(p){
       const cs=(rec.geoLocations||[]).map(geoCenter).filter(Boolean);
       if(cs.length&&!cs.some(c=>crow(p,c)<400))continue;
       out.push(finnaPhoto(rec,cs.find(c=>crow(p,c)<400)||p))}}
+  // Asiasanahaku: museot (esim. Helsingin kaupunginmuseo) merkitsevät kuvaan, mitä rakennusta tai
+  // paikkaa se esittää, vaikka otsikossa ei sitä lukisi. Nämä kuvat esittävät kohdetta (rank 2).
+  const sterm=subjectTerm(p);
+  if(sterm){
+    try{
+      const ds=await finnaJson(finnaUrl({lookfor:`"${sterm}"`,type:"Subject"},[]));
+      for(const rec of ds.records||[]){
+        if(!rec.images?.length||!licOk(rec.imageRights?.copyright))continue;
+        const cs=(rec.geoLocations||[]).map(geoCenter).filter(Boolean);
+        if(cs.length&&!cs.some(c=>crow(p,c)<400))continue;
+        // asiasana voi olla yleinen (esim. samanniminen paikka muualla): vaaditaan Helsinki jossain tiedoissa
+        if(!cs.length&&!/helsin|helsingfors/i.test(JSON.stringify(rec)))continue;
+        out.push({...finnaPhoto(rec,cs.find(c=>crow(p,c)<400)||p),rank:2})}
+    }catch(e){console.warn("Finna asiasanahaku",e)}}
+  // asiasanahaun versio (kohdetta esittävä) voittaa, jos sama kuva löytyi myös muuten
+  out.sort((a,b)=>(a.rank??9)-(b.rank??9));
   const seen=new Set();return out.filter(ph=>!seen.has(ph.record)&&seen.add(ph.record)).slice(0,20)}
 
 // -- Wikimedia Commons: tiedostot, joilla on koordinaatit n. 50 m säteellä
@@ -465,16 +484,35 @@ async function commonsFor(p){
   const q=new URLSearchParams({action:"query",format:"json",origin:"*",generator:"geosearch",ggscoord:`${p.lat}|${p.lon}`,ggsradius:"50",ggsnamespace:"6",ggslimit:"20",
     prop:"imageinfo|coordinates",iiprop:"url|extmetadata",iiurlwidth:"480",iiextmetadatafilter:"LicenseShortName|LicenseUrl|Artist|DateTimeOriginal|ObjectName|NonFree|AttributionRequired"});
   const r=await fetch("https://commons.wikimedia.org/w/api.php?"+q);if(!r.ok)throw new Error("Commons "+r.status);
-  const d=await r.json(),out=[];
-  for(const pg of Object.values(d.query?.pages||{})){
-    const ii=pg.imageinfo?.[0],m=ii?.extmetadata||{},c=pg.coordinates?.[0];
-    if(!ii||!c||!/\.(jpe?g|png|webp|tiff?)$/i.test(pg.title))continue;
-    const lic=m.LicenseShortName?.value||"";
-    if(!commonsLicOk(lic)||String(m.NonFree?.value).toLowerCase()==="true")continue;
-    const name=stripHtml(m.ObjectName?.value)||pg.title.replace(/^File:/,"").replace(/\.[a-z]+$/i,"").replace(/_/g," ");
-    out.push({source:"Wikimedia Commons",lat:c.lat,lon:c.lon,title:name,year:(String(m.DateTimeOriginal?.value||"").match(/\b(1[89]|20)\d\d\b/)||[])[0]||null,
-      author:stripHtml(m.Artist?.value)||null,organisation:null,license:lic,licenseUrl:m.LicenseUrl?.value||null,terms:null,
-      image:ii.thumburl||ii.url,record:ii.descriptionurl})}
+  const d=await r.json();
+  return Object.values(d.query?.pages||{}).map(pg=>commonsPhoto(pg,pg.coordinates?.[0])).filter(Boolean)}
+const COMMONS_II={prop:"imageinfo|coordinates",iiprop:"url|extmetadata",iiurlwidth:"480",iiextmetadatafilter:"LicenseShortName|LicenseUrl|Artist|DateTimeOriginal|ObjectName|NonFree|AttributionRequired"};
+// Commons-sivusta kuva-olio; vain avoimet lisenssit, NonFree hylätään.
+function commonsPhoto(pg,c){
+  const ii=pg.imageinfo?.[0],m=ii?.extmetadata||{};
+  if(!ii||!c||!/\.(jpe?g|png|webp|tiff?)$/i.test(pg.title))return null;
+  const lic=m.LicenseShortName?.value||"";
+  if(!commonsLicOk(lic)||String(m.NonFree?.value).toLowerCase()==="true")return null;
+  const name=stripHtml(m.ObjectName?.value)||pg.title.replace(/^File:/,"").replace(/\.[a-z]+$/i,"").replace(/_/g," ");
+  return {source:"Wikimedia Commons",lat:c.lat,lon:c.lon,title:name,year:(String(m.DateTimeOriginal?.value||"").match(/\b(1[89]|20)\d\d\b/)||[])[0]||null,
+    author:stripHtml(m.Artist?.value)||null,organisation:null,license:lic,licenseUrl:m.LicenseUrl?.value||null,terms:null,
+    image:ii.thumburl||ii.url,record:ii.descriptionurl}}
+async function commonsQuery(params){
+  const q=new URLSearchParams({action:"query",format:"json",origin:"*",...COMMONS_II,...params});
+  const r=await fetch("https://commons.wikimedia.org/w/api.php?"+q);if(!r.ok)throw new Error("Commons "+r.status);
+  const d=await r.json();return Object.values(d.query?.pages||{}).sort((a,b)=>(a.index??0)-(b.index??0))}
+// -- Wikidata-yhdistetyt kuvat (tools/link_wikidata.py): nämä esittävät varmasti kohdetta.
+//  rank 0: Wikidatan pääkuva (P18), rank 1: Commons-kuvat, joihin on merkitty "kuvassa on" tämä kohde (P180),
+//  rank 2: kohteen oma Commons-kansio.
+async function wikidataFor(p){const w=p.wikidata;if(!w)return[];
+  const qs=[w.image?commonsQuery({titles:"File:"+w.image}):null,
+    commonsQuery({generator:"search",gsrsearch:"haswbstatement:P180="+w.id,gsrnamespace:"6",gsrlimit:"10"}),
+    w.commons?commonsQuery({generator:"categorymembers",gcmtitle:"Category:"+w.commons,gcmtype:"file",gcmlimit:"12"}):null];
+  const res=await Promise.allSettled(qs.map(x=>x||Promise.resolve([])));
+  if(res.every(r=>r.status==="rejected"))throw res[0].reason;
+  const out=[],seen=new Set();
+  res.forEach((r,rank)=>{for(const pg of r.value||[]){if(seen.has(pg.title))continue;seen.add(pg.title);
+    const ph=commonsPhoto(pg,p);if(ph)out.push({...ph,lat:p.lat,lon:p.lon,rank})}});
   return out}
 
 function renderPhotos(){owners=photoOwners();route.forEach((p,i)=>{const el=document.getElementById("ph-"+i);if(el)el.innerHTML=photosHtml(p)})}
@@ -485,12 +523,15 @@ async function loadPhotos(){
   let k=0;
   const worker=async()=>{while(k<want.length){const p=want[k++];
     // lähteet haetaan rinnakkain; toisen lähteen katkos ei estä toisen kuvia
-    const [f,c]=await Promise.allSettled([finnaFor(p),commonsFor(p)]);
+    const [f,c,w]=await Promise.allSettled([finnaFor(p),commonsFor(p),wikidataFor(p)]);
     photoPending.delete(p.id);
     for(const [res,name] of [[f,"Finna"],[c,"Wikimedia Commons"]]){if(res.status==="rejected"){photoFail.add(name);console.warn(name,res.reason)}else photoFail.delete(name)}
-    if(f.status==="rejected"&&c.status==="rejected")continue;
-    photoCache[p.id]=[...(f.value||[]),...(c.value||[])];
-    try{sessionStorage.setItem("kuvat1",JSON.stringify(photoCache))}catch{}
+    if(w.status==="rejected")console.warn("Wikidata-kuvat",w.reason);
+    if(f.status==="rejected"&&c.status==="rejected"&&w.status==="rejected")continue;
+    // sama Commons-kuva voi tulla sekä Wikidatan että sijaintihaun kautta: pidetään Wikidatan versio
+    const wv=w.value||[],wr=new Set(wv.map(ph=>ph.record));
+    photoCache[p.id]=[...wv,...(f.value||[]),...(c.value||[]).filter(ph=>!wr.has(ph.record))];
+    try{sessionStorage.setItem("kuvat2",JSON.stringify(photoCache))}catch{}
     renderPhotos()}};
   await Promise.all([worker(),worker(),worker()]);
   $("finnaNote").textContent=photoFail.size?`Kuvia ei saatu juuri nyt haettua lähteestä ${[...photoFail].join(" eikä ")}.`:""}

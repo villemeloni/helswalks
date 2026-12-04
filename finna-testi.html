@@ -25,17 +25,22 @@ const variants=[
   ["E: location_geo IsWithin(ENVELOPE)",[["filter[]",`location_geo:"IsWithin(${env})"`]]],
   ["D: hakusana Senaatintori (vertailu)",[["lookfor","Senaatintori"]]],
   ["F: nimihaku \"Helsingin Tuomiokirkko\" AND Helsinki",[["lookfor",'"Helsingin Tuomiokirkko" AND Helsinki']]],
+  ["H: asiasanahaku \"Helsingin tuomiokirkko\" (type=Subject)",[["lookfor",'"Helsingin tuomiokirkko"'],["type","Subject"]]],
+  ["I: asiasanahaku \"Aleksanterinkatu 12\" (type=Subject)",[["lookfor",'"Aleksanterinkatu 12"'],["type","Subject"]]],
+  ["J: nimihaku, vain Helsingin kaupunginmuseo (building 0/HKM/)",[["lookfor",'"Helsingin tuomiokirkko"'],["filter[]",'~building:"0/HKM/"']]],
+  ["K: nimihaku, vain vapaasti käytettävät (usage_rights_str_mv usage_A)",[["lookfor",'"Helsingin tuomiokirkko"'],["filter[]",'~usage_rights_str_mv:"usage_A"']]],
 ];
 const out=document.getElementById("out");
 async function run(){
   const lines=[`Selain: ${navigator.userAgent}`,`Aika: ${new Date().toISOString()}`];
   out.textContent="Ajetaan…";
   for(const [name,extra] of variants){
-    const q=new URLSearchParams({type:"AllFields",limit:"5",lng:"fi"});
+    const q=new URLSearchParams({limit:"5",lng:"fi"});
+    if(!extra.some(([k])=>k==="type"))q.append("type","AllFields");
     if(!extra.some(([k])=>k==="lookfor"))q.append("lookfor","");
     for(const [k,v] of extra)q.append(k,v);
     q.append("filter[]",'~format:"0/Image/"');
-    for(const f of ["id","title","year","images","imageRights","geoLocations","buildings"])q.append("field[]",f);
+    for(const f of ["id","title","year","images","imageRights","geoLocations","buildings","subjects"])q.append("field[]",f);
     lines.push("","== "+name);
     try{
       const r=await fetch("https://api.finna.fi/v1/search?"+q);
@@ -44,7 +49,7 @@ async function run(){
       let d;try{d=JSON.parse(txt)}catch{lines.push("Ei JSONia: "+txt.slice(0,200));continue}
       lines.push("status: "+d.status+", resultCount: "+d.resultCount);
       for(const rec of (d.records||[]).slice(0,4))
-        lines.push(`- ${rec.title} (${rec.year||"?"}) | rights: ${JSON.stringify(rec.imageRights||null).slice(0,120)} | geo: ${JSON.stringify(rec.geoLocations||null).slice(0,200)} | images: ${JSON.stringify((rec.images||[])[0]||null)}`);
+        lines.push(`- ${rec.title} (${rec.year||"?"}) | rights: ${JSON.stringify(rec.imageRights||null).slice(0,120)} | geo: ${JSON.stringify(rec.geoLocations||null).slice(0,200)} | asiasanat: ${JSON.stringify(rec.subjects||null).slice(0,160)} | images: ${JSON.stringify((rec.images||[])[0]||null)}`);
     }catch(e){lines.push("VIRHE: "+e)}
     out.textContent=lines.join("\n");
   }
@@ -55,6 +60,13 @@ async function run(){
     const r=await fetch("https://commons.wikimedia.org/w/api.php?"+q);lines.push("HTTP "+r.status);
     const d=await r.json(),pages=Object.values(d.query?.pages||{});lines.push("kuvia: "+pages.length);
     for(const pg of pages.slice(0,5)){const m=pg.imageinfo?.[0]?.extmetadata||{};lines.push(`- ${pg.title} | ${m.LicenseShortName?.value} | coords: ${JSON.stringify(pg.coordinates||null).slice(0,80)}`)}
+  }catch(e){lines.push("VIRHE: "+e)}
+  // L: tarkistetaan, että Wikidata vastaa tästä selaimesta
+  lines.push("","== L: Wikidata, kohteet joilla kuva 300 m säteellä Senaatintorista");
+  try{
+    const sparql=`SELECT (COUNT(DISTINCT ?i) AS ?n) WHERE { SERVICE wikibase:around { ?i wdt:P625 ?c. bd:serviceParam wikibase:center "Point(${lon} ${lat})"^^geo:wktLiteral; wikibase:radius "0.3". } ?i wdt:P18 ?img. }`;
+    const r=await fetch("https://query.wikidata.org/sparql?format=json&query="+encodeURIComponent(sparql));lines.push("HTTP "+r.status);
+    const d=await r.json();lines.push("kohteita: "+d.results.bindings[0]?.n?.value);
   }catch(e){lines.push("VIRHE: "+e)}
   out.textContent=lines.join("\n");
 }
