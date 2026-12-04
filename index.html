@@ -331,29 +331,48 @@ function srcLine(p,key){const s=p.sources?.[key];if(!s)return"";return `<span cl
 function factHtml(p,f){const long=f.text.length>320;
   const body=long?`<details><summary>${esc(f.text.slice(0,200).replace(/\s+\S*$/,""))}… Lue lisää</summary>${esc(f.text)}</details>`:esc(f.text);
   return `<div class="fact">${body}${srcLine(p,f.source)}</div>`}
-function photosHtml(p){const list=p.photos||finnaCache[p.id];if(!list?.length)return"";
+function photosHtml(p){const list=p.photos||photosFor(p);if(!list?.length)return"";
   const short=t=>{t=String(t||"");return t.length>140?t.slice(0,140).replace(/\s+\S*$/,"")+"…":t};
-  return `<div class="photos">${list.map(ph=>`<figure><a href="${esc(ph.record)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(ph.image)}" alt="${esc(short(ph.title))}"></a><figcaption>${esc(short(ph.title))}${ph.year?", "+esc(ph.year):""}. ${ph.author?"Kuva: "+esc(ph.author)+". ":""}${esc(ph.organisation||"")} · ${ph.licenseUrl?`<a href="${esc(ph.licenseUrl)}" target="_blank" rel="noopener">${esc(ph.license)}</a>`:esc(ph.license)} · <a href="${esc(ph.record)}" target="_blank" rel="noopener">Finna</a>${ph.terms?`<details><summary>Käyttöehdot</summary>${esc(ph.terms)}</details>`:""}</figcaption></figure>`).join("")}</div>`}
+  return `<div class="photos">${list.map(ph=>`<figure><a href="${esc(ph.record)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(ph.image)}" alt="${esc(short(ph.title))}"></a><figcaption>${ph.near?`<b>Kuva lähistöltä, noin ${Math.round(ph.near/10)*10||10} m.</b> `:""}${esc(short(ph.title))}${ph.year?", "+esc(ph.year):""}. ${ph.author?"Kuva: "+esc(ph.author)+". ":""}${esc(ph.organisation||"")} · ${ph.licenseUrl?`<a href="${esc(ph.licenseUrl)}" target="_blank" rel="noopener">${esc(ph.license)}</a>`:esc(ph.license)} · <a href="${esc(ph.record)}" target="_blank" rel="noopener">Finna</a>${ph.terms?`<details><summary>Käyttöehdot</summary>${esc(ph.terms)}</details>`:""}</figcaption></figure>`).join("")}</div>`}
 
 // ---- Finna-kuvat haetaan selaimessa reitin kohteille (palvelimelta haku on estetty).
 // Vain avoimesti lisensoidut kuvat (sama lista kuin tools/build_data.py:ssä).
 const OPEN_LIC=["PDM","CC0","CC BY 4.0","CC BY-SA 4.0","CC BY 3.0","CC BY-SA 3.0"];
 const licOk=l=>OPEN_LIC.some(o=>(l||"").trim()===o||(l||"").trim().startsWith(o+" "));
-const finnaCache=JSON.parse(sessionStorage.getItem("finna3")||"{}");let finnaFail=0;const finnaPending=new Set();
-// Hyväksyy pisteen tai pienen alueen (enintään n. 150 m) alle 60 m päässä kohteesta.
+const finnaCache=JSON.parse(sessionStorage.getItem("finna4")||"{}");let finnaFail=0;const finnaPending=new Set();
+// Kuvan sijainti: piste tai pieni alue (enintään n. 150 m), palauttaa keskipisteen.
 // Isot aluerajaukset (esim. koko Helsinki) hylätään, koska ne eivät kerro kuvan paikkaa.
-function geoNear(g,p){
+function geoCenter(g){
   const s=typeof g==="string"?g:JSON.stringify(g);
   const nums=(s.match(/-?\d+(?:\.\d+)?/g)||[]).map(Number);
   let pts=[];
   if(/^\s*ENVELOPE/i.test(s)&&nums.length>=4)pts=[[nums[0],nums[2]],[nums[1],nums[3]]];
   else for(let i=0;i+1<nums.length;i+=2)pts.push([nums[i],nums[i+1]]);
   pts=pts.filter(([x,y])=>x>19&&x<32&&y>59&&y<71);  // lon, lat Suomessa
-  if(!pts.length)return false;
+  if(!pts.length)return null;
   const xs=pts.map(a=>a[0]),ys=pts.map(a=>a[1]);
   const lo={lon:Math.min(...xs),lat:Math.min(...ys)},hi={lon:Math.max(...xs),lat:Math.max(...ys)};
-  if(dist(lo,hi)>150)return false;
-  return dist(p,{lon:(lo.lon+hi.lon)/2,lat:(lo.lat+hi.lat)/2})<60}
+  if(crow(lo,hi)>150)return null;
+  return {lon:(lo.lon+hi.lon)/2,lat:(lo.lat+hi.lat)/2}}
+// Mainitaanko kuvan otsikossa kohde: kohteen nimen tai kadun sanat (vartalo, jotta taivutusmuodot osuvat).
+const STOPW=new Set(["helsinki","helsingin","muistomerkki","muistomerkin","patsas","patsaan","kirkko","kirkon","museo","museon","puisto","talon","julkisivuveistokset","rakennus"]);
+function stems(p){
+  const words=(p.name+" "+(p.address||"").replace(/\d.*$/,"")).toLowerCase().match(/[a-zåäöéü]{5,}/g)||[];
+  return [...new Set(words.filter(w=>!STOPW.has(w)).map(w=>w.slice(0,Math.max(5,w.length-2))))]}
+const mentions=(p,title)=>{const t=String(title||"").toLowerCase();return stems(p).some(st=>t.includes(st))};
+// Sama kuva voi osua usean lähekkäisen kohteen hakuun. Kuva näytetään vain yhdellä reitin kohteella:
+// ensisijaisesti sillä, jonka otsikossa kohde mainitaan, muuten lähimmällä.
+function photoOwners(){
+  const best={};
+  for(const p of route)for(const ph of finnaCache[p.id]||[]){
+    const k=[mentions(p,ph.title)?0:1,crow(p,ph)];
+    const b=best[ph.record];if(!b||k[0]<b.k[0]||(k[0]===b.k[0]&&k[1]<b.k[1]))best[ph.record]={id:p.id,k}}
+  return best}
+let owners={};
+function photosFor(p){
+  return (finnaCache[p.id]||[]).filter(ph=>owners[ph.record]?.id===p.id)
+    .map(ph=>({...ph,near:mentions(p,ph.title)?0:Math.max(1,crow(p,ph))}))
+    .sort((a,b)=>(a.near?1:0)-(b.near?1:0)||a.near-b.near).slice(0,3)}
 // Hakutavat: ensin vain kohteen lähellä kokonaan olevat sijainnit (IsWithin). Jos Finna ei
 // hyväksy sitä, varalla geofilt, joka on todettu toimivaksi (finna-testi.html, 4.12.2026).
 // Intersects-haku ei kelpaa: siihen osuvat myös koko Helsingin kattavat aluerajaukset.
@@ -375,23 +394,25 @@ async function finnaFor(p){
   for(const rec of d.records||[]){
     if(!rec.images?.length||!licOk(rec.imageRights?.copyright))continue;
     // vain tarkka sijainti kohteen lähellä; pelkkä aluerajaus (esim. "Helsinki") ei kelpaa
-    if(!(rec.geoLocations||[]).some(g=>geoNear(g,p)))continue;
+    const c=(rec.geoLocations||[]).map(geoCenter).find(c=>c&&crow(p,c)<50);
+    if(!c)continue;
     const img=rec.images[0],rt=rec.imageRights;
-    out.push({title:rec.title,year:rec.year,author:(rec.nonPresenterAuthors||[]).map(a=>a.name).filter(Boolean).join(", ")||null,
+    out.push({lat:+c.lat.toFixed(6),lon:+c.lon.toFixed(6),title:rec.title,year:rec.year,author:(rec.nonPresenterAuthors||[]).map(a=>a.name).filter(Boolean).join(", ")||null,
       organisation:rec.buildings?.[0]?.translated,license:rt.copyright,licenseUrl:rt.link||null,
       terms:[].concat(rt.description||[]).join(" ").trim()||null,
       image:img.startsWith("/")?"https://api.finna.fi"+img:img,record:"https://www.finna.fi/Record/"+encodeURIComponent(rec.id)});
-    if(out.length>=3)break}
+    if(out.length>=15)break}
   return out}
+function renderPhotos(){owners=photoOwners();route.forEach((p,i)=>{const el=document.getElementById("ph-"+i);if(el)el.innerHTML=photosHtml(p)})}
 async function loadFinna(){
+  owners=photoOwners();
   const want=route.map((p,i)=>[p,i]).filter(([p])=>!p.photos&&!(p.id in finnaCache)&&!finnaPending.has(p.id));
   want.forEach(([p])=>finnaPending.add(p.id));
   let k=0;
   const worker=async()=>{while(k<want.length){const [p]=want[k++];
     try{finnaCache[p.id]=await finnaFor(p);finnaFail=0}catch(e){finnaFail++;console.warn(e);continue}finally{finnaPending.delete(p.id)}
-    sessionStorage.setItem("finna3",JSON.stringify(finnaCache));
-    const i=route.indexOf(p),el=document.getElementById("ph-"+i);
-    if(el&&finnaCache[p.id].length)el.innerHTML=photosHtml(p)}};
+    sessionStorage.setItem("finna4",JSON.stringify(finnaCache));
+    renderPhotos()}};
   await Promise.all([worker(),worker(),worker()]);
   $("finnaNote").textContent=finnaFail?"Finnan kuvia ei saatu juuri nyt haettua.":""}
 
@@ -400,6 +421,7 @@ function guideHtml(p){const g=guideTexts[p.id];if(!g)return"";
   return `<div class="ai">${esc(g.text)}<span class="src" style="display:block;margin-top:6px">Tekoälyn (${esc(g.model||"Claude")}) kirjoittama opasteksti, joka perustuu yllä näkyviin lähteisiin${g.reviewed_by?" · tarkistanut "+esc(g.reviewed_by):" · ei vielä ihmisen tarkistama"}.</span></div>`}
 const legTxt=m=>(m<1000?Math.round(m/10)*10+" m":(m/1000).toFixed(1).replace(".",",")+" km")+", "+Math.max(1,Math.round(m/SPEED))+" min";
 function renderStops(){
+  owners=photoOwners();
   const a=$("mapsAll");a.href=gmAll();a.hidden=!route.length;$("speakBtn").hidden=!route.length||!("speechSynthesis" in window);
   $("mapsNote").textContent="Navigointilinkit avaavat Google Mapsin kävelytilassa."+(route.length>10?" Google Maps ottaa reitille enintään 10 kohdetta, joten loppuihin käytä kohteiden omia linkkejä.":"");
   $("stops").innerHTML=route.map((p,i)=>`<li id="stop-${i}"><span class="n">${i+1}</span><h3>${esc(p.name)}</h3>
