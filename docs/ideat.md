@@ -16,7 +16,7 @@ Uusin ensin kunkin otsikon alla. Kun idea toteutetaan, merkitään tila ja PR.
 | Idea | Mistä | Tila | Huomioita |
 |---|---|---|---|
 | Tarkistussivu: kohteen kuvaehdokkaat hyväksytään tai hylätään napautuksella, valinnat tallennetaan repoon | Kuvakattavuuden suunnitelma | idea | Aloitetaan keskustan ~150 kohteesta. Sama sivu voisi palvella myös opastekstien tarkistusta. |
-| HAMilta lupa tai lisenssimerkinnät taideteosten kuviin palvelukartassa; Kuvaston sopimuksen kattavuus | Kuvakattavuuden suunnitelma | odottaa | Villen yhteydenotto HAMiin. Ainoa keino uusien taideteosten kuviin (Wikidatasta kuva vain ~7 %:lla). |
+| Taideteosten kuvat palvelukartasta (HAM) | Ville huomasi palvelukartan rajapinnan käyttöehdot 4.12.2026 | tehty | Käyttöehtojen mukaan veistosten ja julkisen taiteen kuvia saa käyttää ei-kaupallisesti. Kuva näkyy 470 taideteoksella, ja kuvan alla on merkintä "Vain ei-kaupallinen käyttö". Datassa kenttä `nonCommercial: true`, jotta kuvat on helppo suodattaa pois, jos käyttö joskus muuttuu kaupalliseksi. HAMilta ei enää tarvita erillistä lupaa. |
 | Kuvauskampanja: puuttuvat kohteet valokuvataan ja kuvat julkaistaan Commonsissa avoimella lisenssillä | Kuvakattavuuden suunnitelma | idea | Esim. yhdessä Wikimedia Suomen kanssa. Kuvat tulevat sovellukseen automaattisesti Wikidatan kautta. |
 | Finnan haun rajaus Helsingin kaupunginmuseon kuviin tai vapaasti käytettäviin kuviin | Kuvakattavuuden suunnitelma | odottaa | Kokeilut valmiina `finna-testi.html`:ssä (kohdat H–L); odottaa testin ajoa puhelimella. |
 | Tiukempi kuvasääntö: "lähistöltä" löytyneet kuvat näytetään vain, jos kohteella ei ole omia kuvia | Keskustelu | idea | |

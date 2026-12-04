@@ -139,6 +139,30 @@ def servicemap_photos(u, url, lat, lon):
     return out
 
 
+SM_TERMS_URL = "https://www.hel.fi/palvelukarttaws/restpages/"
+SM_ART_TERMS = ("Palvelukartan rajapinnan käyttöehdot: veistosten ja julkisen taiteen pisteiden "
+                "valokuvia ei voi käyttää kaupallisiin tarkoituksiin.")
+
+
+def art_photo(u, url, lat, lon):
+    """Taideteoksen pääkuva palvelukartasta (HAM). Rajapinnan käyttöehtojen mukaan vain
+    ei-kaupalliseen käyttöön, joten kuva merkitään kentällä nonCommercial: True."""
+    img = u.get("picture_url") or ""
+    if not img.startswith("https://"):
+        return None
+    cap = re.sub(r"\s+", " ", fi(u.get("picture_caption")) or "").strip()
+    # "Taiteilija: Teos, 2023. Kuva: HAM/Kuvaaja." -> otsikko ja kuvaaja erikseen
+    m = re.search(r"©?\s*Kuva:\s*(.+?)\.?$", cap)
+    author = m.group(1).strip() if m else "HAM Helsingin taidemuseo"
+    title = cap[:m.start()].strip(" ./;,") if m else cap
+    return {
+        "source": "Palvelukartta", "lat": lat, "lon": lon, "title": title or fi(u["name"]),
+        "year": None, "author": author, "organisation": None,
+        "license": "Vain ei-kaupallinen käyttö", "licenseUrl": SM_TERMS_URL, "terms": SM_ART_TERMS,
+        "image": img, "record": url, "fromSource": True, "nonCommercial": True,
+    }
+
+
 def public_art(bbox):
     units = servicemap_units(767, bbox)
     pois = []
@@ -170,6 +194,10 @@ def public_art(bbox):
         if era(year):
             tags.append(era(year))
         url = f"https://palvelukartta.hel.fi/fi/unit/{u['id']}"
+        photos = servicemap_photos(u, url, round6(lat), round6(lon))
+        ap = art_photo(u, url, round6(lat), round6(lon))
+        if ap and not photos:
+            photos.append(ap)
         facts = []
         line = ", ".join(x for x in [artist and f"Taiteilija: {artist}", year and f"julkistettu {year}"] if x)
         if line:
@@ -179,8 +207,8 @@ def public_art(bbox):
         pois.append({
             "id": f"art-{u['id']}", "type": "taide", "name": name, "lat": round6(lat), "lon": round6(lon),
             "address": addr or None, "year": year, "artist": artist, "tags": tags, "facts": facts,
-            "links": [{"label": "Katso kuva palvelukartassa" if u.get("picture_url") else "Palvelukartta", "url": url}],
-            "photos": servicemap_photos(u, url, round6(lat), round6(lon)),
+            "links": [{"label": "Katso kuva palvelukartassa" if u.get("picture_url") and not photos else "Palvelukartta", "url": url}],
+            "photos": photos,
             "sources": {"palvelukartta": {"name": "Helsingin palvelukartta / HAM Helsingin taidemuseo", "url": url, "license": SM_LICENSE}},
         })
     log(f"Julkinen taide: {len(pois)}")
