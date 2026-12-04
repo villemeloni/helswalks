@@ -21,6 +21,10 @@ jobs:
           python-version: "3.12"
       - name: Hae data avoimista rajapinnoista
         run: python3 tools/build_data.py --area "${{ inputs.area }}" --keep-photos
+      - name: Yhdistä kohteet Wikidataan
+        # Wikidatan katkos ei estä muun datan päivitystä
+        continue-on-error: true
+        run: python3 tools/link_wikidata.py
       - name: Tallenna muutokset repoon
         run: |
           git config user.name "github-actions[bot]"

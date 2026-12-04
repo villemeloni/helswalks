@@ -7,6 +7,7 @@ Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopa
 * `data/kohteet.json` – kohteet avoimista rajapinnoista, lähteineen
 * `tools/build_data.py` – skripti, joka hakee datan koko Helsingistä (`python3 tools/build_data.py`, pienempi alue: `--area kaivopuisto-kruununhaka`)
 * `.github/workflows/paivita-data.yml` – sama GitHubissa: Actions → "Päivitä kohdedata" → Run workflow
+* `tools/link_wikidata.py` ja `.github/workflows/linkita-wikidata.yml` – yhdistää kohteet Wikidataan (kohteen oma kuva ja Commons-kansio) ja näyttää kattavuustaulukon: Actions → "Yhdistä kohteet Wikidataan" → Run workflow
 * `finna-testi.html` – kuvalähteiden testisivu (Finna ja Wikimedia Commons selaimesta)
 * `docs/opastekstit.md` – suunnitelma Clauden kirjoittamille opasteksteille
 * `vendor/leaflet` – karttakirjasto Leaflet 1.9.4 (BSD-2-lisenssi)
@@ -19,6 +20,7 @@ Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopa
 | Asemakaavoissa suojellut rakennukset (oletuksena vain ennen vuotta 1900 valmistuneet, ks. `--buildings-before`) | `kartta.hel.fi` WFS `avoindata:Asemakaavoissa_suojellut_rakennukset_alue` | CC BY 4.0 |
 | Rakennusten valmistumisvuosi, kerrosluku | `kartta.hel.fi` WFS `avoindata:Rakennukset_piste_rekisteritiedot` | CC BY 4.0 |
 | Historialliset valokuvat | Finna `api.finna.fi/v1/search`: koordinaattihaku (50 m) ja nimi-/osoitehaku (kuvan otsikossa oltava kohteen nimi tai osoite). Vain PDM, CC0, CC BY ja CC BY-SA. Finna estää palvelinhaut, joten sovellus hakee kuvat selaimessa reitin kohteille. | kuvakohtainen |
+| Kohteen omat kuvat | Wikidata (`query.wikidata.org`, yhdistetty kerran nimen/osoitteen ja sijainnin perusteella) → Commons: pääkuva (P18), kuvat joihin merkitty "kuvassa on" (P180), kohteen Commons-kansio (P373). Samat lisenssiehdot. | kuvakohtainen |
 | Nykykuvat | Wikimedia Commons `commons.wikimedia.org/w/api.php` (geosearch 50 m). Vain CC0, public domain, CC BY ja CC BY-SA. | kuvakohtainen |
 | Kohteiden omat kuvat | Palvelukartta, `extra.kaupunkialusta.photoUrl/photoPermission/photoSource`. Vain avoimet lisenssit (CC0, CC BY, CC BY-SA); esim. "Location only" ja HAMin taideteoskuvat (ei käyttöoikeustietoa) jätetään pois, niihin linkki palvelukartassa. | kuvakohtainen |
 | Osoitehaku (sovelluksessa) | Palvelukartan haku `api.hel.fi/servicemap/v2/search` | CC BY 4.0 |
