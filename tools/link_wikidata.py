@@ -93,8 +93,18 @@ def norm(s):
 
 def norm_addr(s):
     # "Unioninkatu 29, Senaatintori" -> "unioninkatu 29"; "Pohjoisesplanadi 11-13" -> "pohjoisesplanadi 11"
-    m = re.match(r"\s*([^\d,]+?)\s*(\d+)", str(s or ""))
-    return f"{norm(m.group(1))} {m.group(2)}" if m else None
+    m = re.match(r"\s*([^\d,]+?)\s*(\d+)\s*([a-zA-Z](?![a-zA-Z]))?", str(s or ""))
+    return f"{norm(m.group(1))} {m.group(2)}{(m.group(3) or '').lower()}" if m else None
+
+
+def same_addr(a, b):
+    """Sama katu ja numero. Kirjain saa puuttua toiselta (1 ~ 1a), mutta eri kirjaimet (3a, 3b) eivät käy."""
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    ka, kb = a.rstrip("abcdefghijklmnopqrstuvwxyz"), b.rstrip("abcdefghijklmnopqrstuvwxyz")
+    return ka == kb and (ka == a or kb == b)
 
 
 def meters(a, b):
@@ -139,8 +149,9 @@ def match(p, grid):
                 # lyhyt nimi (esim. "Karhu") hyväksytään vain aivan vierestä
                 if s == 2 and min(len(n) for n in names) < 8 and d > 60:
                     s = 0
-                # rakennukset: osoite Wikidatan osoitekentästä (P6375)
-                if not s and addrs and d <= 60 and addrs & {norm_addr(a) for a in it["addr"]}:
+                # rakennukset, museot ja kirkot: osoite Wikidatan osoitekentästä (P6375).
+                # Ei taideteoksille: samassa osoitteessa oleva rakennus ei ole teos.
+                if not s and p["type"] != "taide" and addrs and d <= 60 and any(same_addr(x, norm_addr(y)) for x in addrs for y in it["addr"]):
                     s = 1.5
                 if not s:
                     continue
