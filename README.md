@@ -1,7 +1,7 @@
 # HelsWalks uudelleen
 
 Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopas
-(HelsWalks)" uusi versio mobiiliverkkosovelluksena.
+(HelsWalks)" https://kokeilukiihdyttamo.hel.fi/results/25 uusi versio mobiiliverkkosovelluksena.
 
 * `index.html` – sovellus (aikabudjetti, teemat, kohteiden valinta ja reitin järjestys)
 * `data/kohteet.json` – kohteet avoimista rajapinnoista, lähteineen
