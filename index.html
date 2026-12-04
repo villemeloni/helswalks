@@ -218,18 +218,24 @@ const ROUTER={
   // Palauttaa {order:[pisteiden indeksit kierrosjärjestyksessä, 0 = lähtö], legs:[metrit], meters, geom:[[lat,lon],…]}
   async trip(points){
     const c=points.map(p=>p.lon.toFixed(6)+","+p.lat.toFixed(6)).join(";");
-    const r=await fetch(`https://routing.openstreetmap.de/routed-foot/trip/v1/foot/${c}?source=first&roundtrip=true&overview=full&geometries=geojson`);
+    const ctl=new AbortController(),tmo=setTimeout(()=>ctl.abort(),30000);  // aikaraja 30 s
+    let r;try{r=await fetch(`https://routing.openstreetmap.de/routed-foot/trip/v1/foot/${c}?source=first&roundtrip=true&overview=full&geometries=geojson`,{signal:ctl.signal})}finally{clearTimeout(tmo)}
     if(!r.ok)throw new Error("Reititys "+r.status);
     const d=await r.json();if(d.code!=="Ok")throw new Error("Reititys "+d.code);
     const t=d.trips[0],order=[];d.waypoints.forEach((w,i)=>order[w.waypoint_index]=i);
     return {order,legs:t.legs.map(l=>l.distance),meters:t.distance,geom:t.geometry.coordinates.map(([lo,la])=>[la,lo])}}};
 let walked={},routeSeq=0,routeTimer=null;const routeCache=new Map();
-function routeSoon(){clearTimeout(routeTimer);const seq=++routeSeq;if(route.length)routeTimer=setTimeout(()=>refineRoute(seq),350)}
+function routeSoon(){clearTimeout(routeTimer);const seq=++routeSeq;if(route.length)routeTimer=setTimeout(()=>exclusive(()=>refineRoute(seq)),500)}
+// Vain yksi reitityshaku kerrallaan. Jos valintoja muutetaan haun aikana, välissä vanhentuneet
+// haut jätetään lähettämättä (refineRoute palaa heti, kun seq ei ole enää uusin).
+let routerChain=Promise.resolve();
+function exclusive(fn){const r=routerChain.then(fn,fn);routerChain=r.catch(()=>{});return r}
 // FOSSGIS rajoittaa selaimesta tulevia hakuja (n. yksi haku 10 sekunnissa), joten yleensä tehdään vain
 // yksi haku. Vain jos reitti venyy selvästi yli aikabudjetin, kohteita pudotetaan ja tehdään toinen haku.
 async function tripCached(pts){const key=pts.map(p=>p.lat.toFixed(5)+","+p.lon.toFixed(5)).join(";");
   if(!routeCache.has(key))routeCache.set(key,await ROUTER.trip(pts));return routeCache.get(key)}
 async function refineRoute(seq){
+  if(seq!==routeSeq)return;
   const budget=+$("min").value,mins=(m,n)=>m/SPEED+n*DWELL;
   try{
     let pts=[start,...route],res=await tripCached(pts);if(seq!==routeSeq)return;
