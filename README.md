@@ -15,7 +15,8 @@ Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopa
 | Aineisto | Rajapinta | Lisenssi |
 |---|---|---|
 | Julkiset taideteokset (HAM), museot, kirkot | Palvelukartta `api.hel.fi/servicemap/v2` (palvelut 767, 961, 314) | CC BY 4.0 |
-| Asemakaavoissa suojellut rakennukset | `kartta.hel.fi` WFS `avoindata:Asemakaavoissa_suojellut_rakennukset_alue` | CC BY 4.0 |
+| Asemakaavoissa suojellut rakennukset (oletuksena vain ennen vuotta 1900 valmistuneet, ks. `--buildings-before`) | `kartta.hel.fi` WFS `avoindata:Asemakaavoissa_suojellut_rakennukset_alue` | CC BY 4.0 |
 | Rakennusten valmistumisvuosi, kerrosluku | `kartta.hel.fi` WFS `avoindata:Rakennukset_piste_rekisteritiedot` | CC BY 4.0 |
 | Historialliset valokuvat | Finna `api.finna.fi/v1/search`, vain PDM, CC0, CC BY ja CC BY-SA. Finna estää palvelinhaut (myös GitHub Actions), joten sovellus hakee kuvat selaimessa reitin kohteille. | kuvakohtainen |
+| Osoitehaku (sovelluksessa) | Palvelukartan haku `api.hel.fi/servicemap/v2/search` | CC BY 4.0 |
 | Taustakartta | OpenStreetMap | ODbL |
