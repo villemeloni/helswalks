@@ -217,7 +217,21 @@ function photosHtml(p){const list=p.photos||finnaCache[p.id];if(!list?.length)re
 // Vain avoimesti lisensoidut kuvat (sama lista kuin tools/build_data.py:ssä).
 const OPEN_LIC=["PDM","CC0","CC BY 4.0","CC BY-SA 4.0","CC BY 3.0","CC BY-SA 3.0"];
 const licOk=l=>OPEN_LIC.some(o=>(l||"").trim()===o||(l||"").trim().startsWith(o+" "));
-const finnaCache=JSON.parse(sessionStorage.getItem("finna")||"{}");let finnaFail=0;const finnaPending=new Set();
+const finnaCache=JSON.parse(sessionStorage.getItem("finna2")||"{}");let finnaFail=0;const finnaPending=new Set();
+// Hyväksyy pisteen tai pienen alueen (enintään n. 150 m) alle 60 m päässä kohteesta.
+// Isot aluerajaukset (esim. koko Helsinki) hylätään, koska ne eivät kerro kuvan paikkaa.
+function geoNear(g,p){
+  const s=typeof g==="string"?g:JSON.stringify(g);
+  const nums=(s.match(/-?\d+(?:\.\d+)?/g)||[]).map(Number);
+  let pts=[];
+  if(/^\s*ENVELOPE/i.test(s)&&nums.length>=4)pts=[[nums[0],nums[2]],[nums[1],nums[3]]];
+  else for(let i=0;i+1<nums.length;i+=2)pts.push([nums[i],nums[i+1]]);
+  pts=pts.filter(([x,y])=>x>19&&x<32&&y>59&&y<71);  // lon, lat Suomessa
+  if(!pts.length)return false;
+  const xs=pts.map(a=>a[0]),ys=pts.map(a=>a[1]);
+  const lo={lon:Math.min(...xs),lat:Math.min(...ys)},hi={lon:Math.max(...xs),lat:Math.max(...ys)};
+  if(dist(lo,hi)>150)return false;
+  return dist(p,{lon:(lo.lon+hi.lon)/2,lat:(lo.lat+hi.lat)/2})<60}
 async function finnaFor(p){
   const dx=0.0008,dy=0.0004;  // n. 45 m kohteen ympärillä
   const q=new URLSearchParams({lookfor:"",type:"AllFields",limit:"20",lng:"fi"});
@@ -229,7 +243,7 @@ async function finnaFor(p){
   for(const rec of d.records||[]){
     if(!rec.images?.length||!licOk(rec.imageRights?.copyright))continue;
     // vain pistemäinen sijainti kohteen lähellä; pelkkä aluerajaus (esim. "Helsinki") ei kelpaa
-    const pt=(rec.geoLocations||[]).map(g=>/POINT\(([-\d.]+) ([-\d.]+)\)/.exec(g)).find(m=>m&&dist(p,{lon:+m[1],lat:+m[2]})<60);
+    const pt=(rec.geoLocations||[]).some(g=>geoNear(g,p));
     if(!pt)continue;
     const img=rec.images[0];
     out.push({title:rec.title,year:rec.year,author:(rec.nonPresenterAuthors||[]).map(a=>a.name).filter(Boolean).join(", ")||null,
@@ -243,7 +257,7 @@ async function loadFinna(){
   let k=0;
   const worker=async()=>{while(k<want.length){const [p]=want[k++];
     try{finnaCache[p.id]=await finnaFor(p);finnaFail=0}catch(e){finnaFail++;console.warn(e);continue}finally{finnaPending.delete(p.id)}
-    sessionStorage.setItem("finna",JSON.stringify(finnaCache));
+    sessionStorage.setItem("finna2",JSON.stringify(finnaCache));
     const i=route.indexOf(p),el=document.getElementById("ph-"+i);
     if(el&&finnaCache[p.id].length)el.innerHTML=photosHtml(p)}};
   await Promise.all([worker(),worker(),worker()]);

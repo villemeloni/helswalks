@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finna-testi · HelsWalks</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;margin:16px;max-width:900px}
+button{font:inherit;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #14213a;background:#14213a;color:#fff;font-weight:600;margin:4px 8px 4px 0}
+pre{white-space:pre-wrap;word-break:break-all;background:#f3f1ea;padding:12px;border-radius:10px;font-size:12px}
+</style>
+</head>
+<body>
+<h1>Finna-testi</h1>
+<p>Sivu kokeilee Finnan rajapintaa tästä selaimesta neljällä tavalla Senaatintorin kohdalla. Paina <b>Aja testi</b>, odota hetki ja paina <b>Kopioi tulos</b>. Liitä tulos sitten Claudelle.</p>
+<button id="run">Aja testi</button><button id="copy">Kopioi tulos</button>
+<pre id="out">Ei vielä ajettu.</pre>
+<script>
+const lat=60.1694,lon=24.9522,dx=0.0016,dy=0.0008;
+const env=`ENVELOPE(${lon-dx},${lon+dx},${lat+dy},${lat-dy})`;
+const variants=[
+  ["A: ~location_geo Intersects(ENVELOPE)",[["filter[]",`~location_geo:"Intersects(${env})"`]]],
+  ["B: location_geo Intersects(ENVELOPE)",[["filter[]",`location_geo:"Intersects(${env})"`]]],
+  ["C: geofilt",[["filter[]",`{!geofilt sfield=location_geo pt=${lat},${lon} d=0.2}`]]],
+  ["D: hakusana Senaatintori (vertailu)",[["lookfor","Senaatintori"]]],
+];
+const out=document.getElementById("out");
+async function run(){
+  const lines=[`Selain: ${navigator.userAgent}`,`Aika: ${new Date().toISOString()}`];
+  out.textContent="Ajetaan…";
+  for(const [name,extra] of variants){
+    const q=new URLSearchParams({type:"AllFields",limit:"5",lng:"fi"});
+    if(!extra.some(([k])=>k==="lookfor"))q.append("lookfor","");
+    for(const [k,v] of extra)q.append(k,v);
+    q.append("filter[]",'~format:"0/Image/"');
+    for(const f of ["id","title","year","images","imageRights","geoLocations","buildings"])q.append("field[]",f);
+    lines.push("","== "+name);
+    try{
+      const r=await fetch("https://api.finna.fi/v1/search?"+q);
+      lines.push("HTTP "+r.status);
+      const txt=await r.text();
+      let d;try{d=JSON.parse(txt)}catch{lines.push("Ei JSONia: "+txt.slice(0,200));continue}
+      lines.push("status: "+d.status+", resultCount: "+d.resultCount);
+      for(const rec of (d.records||[]).slice(0,4))
+        lines.push(`- ${rec.title} (${rec.year||"?"}) | rights: ${JSON.stringify(rec.imageRights||null).slice(0,120)} | geo: ${JSON.stringify(rec.geoLocations||null).slice(0,200)} | images: ${(rec.images||[]).length}`);
+    }catch(e){lines.push("VIRHE: "+e)}
+    out.textContent=lines.join("\n");
+  }
+  out.textContent=lines.join("\n");
+}
+document.getElementById("run").onclick=run;
+document.getElementById("copy").onclick=async()=>{try{await navigator.clipboard.writeText(out.textContent);document.getElementById("copy").textContent="Kopioitu ✓"}catch{alert("Kopiointi ei onnistunut. Valitse teksti sormella ja kopioi.")}};
+</script>
+</body>
+</html>
