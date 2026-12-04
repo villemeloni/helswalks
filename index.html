@@ -133,6 +133,7 @@ footer a{color:inherit}
       </div>
     </div>
     <div class="small" id="mapsNote"></div>
+    <div class="small" id="finnaNote"></div>
     <ol class="stops" id="stops"></ol>
   </section>
 </div>
@@ -209,8 +210,45 @@ function srcLine(p,key){const s=p.sources?.[key];if(!s)return"";return `<span cl
 function factHtml(p,f){const long=f.text.length>320;
   const body=long?`<details><summary>${esc(f.text.slice(0,200).replace(/\s+\S*$/,""))}… Lue lisää</summary>${esc(f.text)}</details>`:esc(f.text);
   return `<div class="fact">${body}${srcLine(p,f.source)}</div>`}
-function photosHtml(p){if(!p.photos?.length)return"";
-  return `<div class="photos">${p.photos.map(ph=>`<figure><a href="${esc(ph.record)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(ph.image)}" alt="${esc(ph.title)}"></a><figcaption>${esc(ph.title)}${ph.year?", "+esc(ph.year):""}. ${ph.author?"Kuva: "+esc(ph.author)+". ":""}${esc(ph.organisation||"")} · ${esc(ph.license)} · <a href="${esc(ph.record)}" target="_blank" rel="noopener">Finna</a></figcaption></figure>`).join("")}</div>`}
+function photosHtml(p){const list=p.photos||finnaCache[p.id];if(!list?.length)return"";
+  return `<div class="photos">${list.map(ph=>`<figure><a href="${esc(ph.record)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(ph.image)}" alt="${esc(ph.title)}"></a><figcaption>${esc(ph.title)}${ph.year?", "+esc(ph.year):""}. ${ph.author?"Kuva: "+esc(ph.author)+". ":""}${esc(ph.organisation||"")} · ${esc(ph.license)} · <a href="${esc(ph.record)}" target="_blank" rel="noopener">Finna</a></figcaption></figure>`).join("")}</div>`}
+
+// ---- Finna-kuvat haetaan selaimessa reitin kohteille (palvelimelta haku on estetty).
+// Vain avoimesti lisensoidut kuvat (sama lista kuin tools/build_data.py:ssä).
+const OPEN_LIC=["PDM","CC0","CC BY 4.0","CC BY-SA 4.0","CC BY 3.0","CC BY-SA 3.0"];
+const licOk=l=>OPEN_LIC.some(o=>(l||"").trim()===o||(l||"").trim().startsWith(o+" "));
+const finnaCache=JSON.parse(sessionStorage.getItem("finna")||"{}");let finnaFail=0;const finnaPending=new Set();
+async function finnaFor(p){
+  const dx=0.0008,dy=0.0004;  // n. 45 m kohteen ympärillä
+  const q=new URLSearchParams({lookfor:"",type:"AllFields",limit:"20",lng:"fi"});
+  q.append("filter[]",`~location_geo:"Intersects(ENVELOPE(${p.lon-dx},${p.lon+dx},${p.lat+dy},${p.lat-dy}))"`);
+  q.append("filter[]",'~format:"0/Image/"');
+  for(const f of ["id","title","year","images","imageRights","geoLocations","nonPresenterAuthors","buildings"])q.append("field[]",f);
+  const r=await fetch("https://api.finna.fi/v1/search?"+q);if(!r.ok)throw new Error("Finna "+r.status);
+  const d=await r.json(),out=[];
+  for(const rec of d.records||[]){
+    if(!rec.images?.length||!licOk(rec.imageRights?.copyright))continue;
+    // vain pistemäinen sijainti kohteen lähellä; pelkkä aluerajaus (esim. "Helsinki") ei kelpaa
+    const pt=(rec.geoLocations||[]).map(g=>/POINT\(([-\d.]+) ([-\d.]+)\)/.exec(g)).find(m=>m&&dist(p,{lon:+m[1],lat:+m[2]})<60);
+    if(!pt)continue;
+    const img=rec.images[0];
+    out.push({title:rec.title,year:rec.year,author:(rec.nonPresenterAuthors||[]).map(a=>a.name).filter(Boolean).join(", ")||null,
+      organisation:rec.buildings?.[0]?.translated,license:rec.imageRights.copyright,
+      image:img.startsWith("/")?"https://api.finna.fi"+img:img,record:"https://www.finna.fi/Record/"+encodeURIComponent(rec.id)});
+    if(out.length>=3)break}
+  return out}
+async function loadFinna(){
+  const want=route.map((p,i)=>[p,i]).filter(([p])=>!p.photos&&!(p.id in finnaCache)&&!finnaPending.has(p.id));
+  want.forEach(([p])=>finnaPending.add(p.id));
+  let k=0;
+  const worker=async()=>{while(k<want.length){const [p]=want[k++];
+    try{finnaCache[p.id]=await finnaFor(p);finnaFail=0}catch(e){finnaFail++;console.warn(e);continue}finally{finnaPending.delete(p.id)}
+    sessionStorage.setItem("finna",JSON.stringify(finnaCache));
+    const i=route.indexOf(p),el=document.getElementById("ph-"+i);
+    if(el&&finnaCache[p.id].length)el.innerHTML=photosHtml(p)}};
+  await Promise.all([worker(),worker(),worker()]);
+  $("finnaNote").textContent=finnaFail?"Finnan kuvia ei saatu juuri nyt haettua.":""}
+
 // Opasteksti: tuodaan myöhemmin tiedostosta data/opastekstit.json (ks. docs/opastekstit.md).
 function guideHtml(p){const g=guideTexts[p.id];if(!g)return"";
   return `<div class="ai">${esc(g.text)}<span class="src" style="display:block;margin-top:6px">Tekoälyn (${esc(g.model||"Claude")}) kirjoittama opasteksti, joka perustuu yllä näkyviin lähteisiin${g.reviewed_by?" · tarkistanut "+esc(g.reviewed_by):" · ei vielä ihmisen tarkistama"}.</span></div>`}
@@ -219,8 +257,9 @@ function renderStops(){
   $("mapsNote").textContent="Navigointilinkit avaavat Google Mapsin kävelytilassa."+(route.length>10?" Google Maps ottaa reitille enintään 10 kohdetta, joten loppuihin käytä kohteiden omia linkkejä.":"");
   $("stops").innerHTML=route.map((p,i)=>`<li id="stop-${i}"><span class="n">${i+1}</span><h3>${esc(p.name)}</h3>
     <div class="meta">${[p.address&&p.address!==p.name?p.address:"",p.tags.join(" · ")].filter(Boolean).map(esc).join(" — ")}</div>
-    ${p.facts.map(f=>factHtml(p,f)).join("")}${photosHtml(p)}${guideHtml(p)}
-    <div>${(p.links||[]).map(l=>`<a class="nav" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("")}<a class="nav" href="${gmTo(p)}" target="_blank" rel="noopener">Navigoi tänne ↗</a></div></li>`).join("")}
+    ${p.facts.map(f=>factHtml(p,f)).join("")}<div id="ph-${i}">${photosHtml(p)}</div>${guideHtml(p)}
+    <div>${(p.links||[]).map(l=>`<a class="nav" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("")}<a class="nav" href="${gmTo(p)}" target="_blank" rel="noopener">Navigoi tänne ↗</a></div></li>`).join("");
+  loadFinna()}
 function renderChips(){
   $("chips").innerHTML=TAGS.map(t=>`<button class="chip" data-t="${esc(t)}" data-v="${pref[t]}" aria-pressed="${pref[t]!==0}">${pref[t]===1?"👍 ":pref[t]===-1?"✕ ":""}${esc(t)}</button>`).join("")}
 $("chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;pref[t]=pref[t]===0?1:pref[t]===1?-1:0;renderChips();plan()});
@@ -244,7 +283,7 @@ Promise.all([fetch("data/kohteet.json").then(r=>r.json()),fetch("data/opasteksti
   P=d.pois;TAGS=d.tags.filter(t=>P.some(p=>p.tags.includes(t)));TAGS.forEach(t=>pref[t]=0);guideTexts=g.texts||{};
   $("areaTag").textContent="Vaihe 1 · "+d.area.name;
   const n=k=>P.filter(p=>p.type===k).length;
-  $("dataInfo").textContent=`${P.length} kohdetta alueelta ${d.area.name}: ${n("taide")} julkista taideteosta, ${n("museo")} museota, ${n("kirkko")} kirkkoa ja ${n("rakennus")} suojeltua rakennusta. Haettu ${d.generated}.${d.status?.finna==="ok"?"":" Finnan kuvia ei ole vielä haettu."}`;
+  $("dataInfo").textContent=`${P.length} kohdetta alueelta ${d.area.name}: ${n("taide")} julkista taideteosta, ${n("museo")} museota, ${n("kirkko")} kirkkoa ja ${n("rakennus")} suojeltua rakennusta. Haettu ${d.generated}.${d.status?.finna==="ok"?"":" Historialliset kuvat haetaan Finnasta reitin kohteille sivua käytettäessä."}`;
   const b=d.area.bbox;map.fitBounds([[b[1],b[0]],[b[3],b[2]]]);
   renderChips();drawAll();plan()}).catch(e=>{$("dataInfo").textContent="Aineiston lataus epäonnistui. Avaa sivu verkko-osoitteen kautta (ei tiedostona).";console.error(e)});
 }
