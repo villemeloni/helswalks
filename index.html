@@ -56,6 +56,11 @@ input[type=range]{width:100%;accent-color:var(--blue);height:32px}
 .summary div span{font-size:13px;color:var(--mute)}
 .num{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--route);color:#fff;font-weight:700;font-size:15px;border:2px solid #fff;box-shadow:0 1px 4px #0006}
 .startpin{width:22px;height:22px;border-radius:50%;background:var(--acc);border:3px solid #14213a}
+.mepin{width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px #1a73e880,0 1px 4px #0006}
+.ask{display:flex;gap:8px;flex-wrap:wrap}
+.ask input{flex:1 1 180px;min-height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-size:16px}
+.results{display:grid;gap:6px}
+.results button{text-align:left;border-radius:12px;border:1.5px solid var(--line);font-weight:500;padding:8px 14px}
 .leaflet-container{font:inherit}
 
 .guidebar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
@@ -93,7 +98,7 @@ footer a{color:inherit}
     <h1>HelsWalks <span>uudelleen</span></h1>
     <p>Älykäs kävelykierros Helsingin keskustassa. Kokeilukiihdyttämön vuoden 2021 kokeilu tehtynä uudelleen avoimella datalla.</p>
   </div>
-  <span class="tag" id="areaTag">Vaihe 1 · Kaivopuisto–Kruununhaka</span>
+  <span class="tag" id="areaTag">Vaihe 2 · Kaivopuisto–Kruununhaka</span>
 </header>
 
 <main class="app">
@@ -111,8 +116,16 @@ footer a{color:inherit}
   </section>
   <section class="panel">
     <h2><span class="step">3</span>Mistä lähdet?</h2>
-    <div class="small">Klikkaa karttaa asettaaksesi lähtöpaikan, tai valitse valmis:</div>
+    <button class="primary" id="hereBtn">📍 Aloita tästä</button>
+    <div class="note" id="geoNote" aria-live="polite"></div>
+    <form class="ask" id="addrForm" role="search">
+      <input id="addr" placeholder="Osoite tai paikka, esim. Liisankatu 1" aria-label="Lähtöpaikan osoite tai paikan nimi" autocomplete="street-address">
+      <button id="addrBtn">Hae</button>
+    </form>
+    <div class="results" id="addrResults"></div>
+    <div class="small">Tai napauta karttaa, tai valitse valmis paikka:</div>
     <div class="chips" id="starts"></div>
+    <div class="small" id="startNow"></div>
   </section>
 </div>
 
@@ -147,6 +160,7 @@ footer a{color:inherit}
   <tr><td>Mieltymykset</td><td>Peukutetaan valmiita kategorioita yksi kerrallaan</td><td>Teemat peukutetaan tai rajataan pois yhdellä napautuksella</td></tr>
   <tr><td>Opastus</td><td>Kohteiden kuvaustekstit sellaisenaan</td><td>Lähdetekstit ja lähteet näkyvissä; Clauden kirjoittamalle opastukselle on valmis paikka (tulossa)</td></tr>
   <tr><td>Reitti</td><td>Reititys tieverkolla Azure-palvelussa</td><td>Selaimessa: kohteiden valinta aikabudjettiin ja järjestyksen optimointi (katureititys tulossa)</td></tr>
+  <tr><td>Lähtöpaikka</td><td>Oma sijainti</td><td>Oma sijainti, osoitehaku (palvelukartta), kartta tai valmis paikka</td></tr>
   <tr><td>Data</td><td>Palvelukartta, rakennustiedot, Finna, Kyppi</td><td>Palvelukartta, kaupungin rakennusaineistot ja Finna, tallennettu valmiiksi tiedostoon</td></tr>
   </tbody></table></details>
 </footer>
@@ -156,7 +170,7 @@ footer a{color:inherit}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const SPEED=75,DWELL=2;            // m/min (n. 4,5 km/h) ja pysähdys minuutteina
-const BASE={taide:1,museo:1,kirkko:1,rakennus:0.6};  // suojellut rakennukset ovat oletuksena vähemmän kiinnostavia
+const BASE={taide:1,museo:1,kirkko:1,rakennus:0.8};  // suojellut rakennukset (ennen 1900) hieman muita vähemmän painoa
 const STARTS=[["Kaivohuone",60.1561,24.9549],["Kauppatori",60.1675,24.9525],["Senaatintori",60.1694,24.9522],["Kruununhaka",60.1725,24.9555],["Esplanadi",60.1676,24.9455]];
 let TAGS=[],P=[],pref={},start={lat:60.1561,lon:24.9549,name:"Kaivohuone"},route=[],guideTexts={},sources={};
 
@@ -200,7 +214,58 @@ function drawMap(){
   route.forEach((p,i)=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="num">${i+1}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),title:p.name})
     .on("click",()=>document.getElementById("stop-"+i)?.scrollIntoView({behavior:"smooth",block:"center"})).addTo(routeLayer));
   L.marker([start.lat,start.lon],{icon:L.divIcon({className:"",html:'<div class="startpin"></div>',iconSize:[22,22],iconAnchor:[11,11]}),title:"Lähtö"}).bindTooltip("Lähtö",{permanent:true,direction:"top",offset:[0,-10]}).addTo(routeLayer)}
-map.on("click",e=>{start={name:"valitsemasi paikka",lat:e.latlng.lat,lon:e.latlng.lng};plan()});
+map.on("click",e=>setStart({name:"kartalta valitsemasi paikka",lat:e.latlng.lat,lon:e.latlng.lng},false));
+
+// ---- Lähtöpaikka: oma sijainti, osoitehaku, kartta tai valmis paikka
+let AREA=null,me=null,meMarker=null,meCircle=null,watchId=null;
+function inArea(p){if(!AREA)return true;const b=AREA.bbox,m=0.004;return p.lon>b[0]-m&&p.lon<b[2]+m&&p.lat>b[1]-m&&p.lat<b[3]+m}
+function setStart(s,pan=true){start=s;if(pan){map.setView([s.lat,s.lon],Math.max(map.getZoom(),15));
+    if(matchMedia("(max-width:860px)").matches)document.querySelector(".mapwrap").scrollIntoView({behavior:"smooth",block:"start"})}
+  $("startNow").textContent="Lähtöpaikka: "+s.name+".";
+  $("geoNote").textContent=inArea(s)?"":`Lähtöpaikka on aineiston alueen (${AREA.name}) ulkopuolella, joten lähelle ei löydy kohteita. Valitse lähtöpaikka alueelta.`;
+  plan()}
+function showMe(pos){
+  const {latitude:lat,longitude:lon,accuracy:acc}=pos.coords;me={lat,lon,acc};
+  if(!meMarker){meMarker=L.marker([lat,lon],{icon:L.divIcon({className:"",html:'<div class="mepin"></div>',iconSize:[18,18],iconAnchor:[9,9]}),title:"Sijaintisi",zIndexOffset:1000}).addTo(map);
+    meCircle=L.circle([lat,lon],{radius:acc,color:"#1a73e8",weight:1,fillOpacity:.1,interactive:false}).addTo(map)}
+  else{meMarker.setLatLng([lat,lon]);meCircle.setLatLng([lat,lon]).setRadius(acc)}}
+const GEO_ERR={1:"Sijainnin käyttö estettiin. Salli sijainti selaimen asetuksista tälle sivulle, tai valitse lähtöpaikka muulla tavalla.",2:"Sijaintia ei saatu selvitettyä. Kokeile ulkona uudelleen.",3:"Sijainnin haku kesti liian kauan. Kokeile uudelleen."};
+$("hereBtn").addEventListener("click",()=>{
+  if(!("geolocation" in navigator)){$("geoNote").textContent="Selaimesi ei tue sijaintia.";return}
+  if(!window.isSecureContext){$("geoNote").textContent="Sijainti toimii vain https-osoitteessa.";return}
+  $("geoNote").textContent="Haetaan sijaintiasi…";$("hereBtn").disabled=true;
+  navigator.geolocation.getCurrentPosition(pos=>{
+    $("hereBtn").disabled=false;showMe(pos);
+    setStart({name:"oma sijaintisi",lat:pos.coords.latitude,lon:pos.coords.longitude});
+    if(watchId===null)watchId=navigator.geolocation.watchPosition(showMe,()=>{},{enableHighAccuracy:true,maximumAge:5000});
+  },err=>{$("hereBtn").disabled=false;$("geoNote").textContent=GEO_ERR[err.code]||"Sijaintia ei saatu."},{enableHighAccuracy:true,timeout:15000,maximumAge:10000})});
+
+// Osoitehaku: Helsingin palvelukartan haku (osoitteet ja paikat, vain Helsinki)
+const SM="https://api.hel.fi/servicemap/v2/";
+async function geocode(q){
+  const get=async(path,params)=>(await (await fetch(SM+path+"?"+new URLSearchParams({municipality:"helsinki",language:"fi",...params}))).json()).results||[];
+  const m=q.match(/^(.*\D)\s+(\d+)\s*([a-zåäö]?)\s*$/i);
+  let res=[];
+  if(m){  // osoitteessa on numero: haetaan ensin osoitteet
+    res=await get("search/",{q,type:"address",page_size:"10"});
+    if(!res.length){  // haku ei löydä kaikkia numeroita: kadun osoitteista lähin numero
+      const all=await get("address/",{street:m[1].trim(),page_size:"300"}),n=+m[2];
+      all.sort((a,b)=>Math.abs(+(a.number||0)-n)-Math.abs(+(b.number||0)-n));res=all.slice(0,3)}}
+  if(res.length<3)res=res.concat(await get("search/",{q,type:"address,unit",page_size:"10"}));
+  const name=r=>r.name?.fi||r.full_name?.fi||((r.street?.name?.fi||"")+" "+(r.number||"")).trim()||q;
+  const lq=q.toLowerCase(),rank=r=>{const n=name(r).toLowerCase();return n===lq?0:n.startsWith(lq)?1:n.includes(lq)?2:3};
+  const seen=new Set();
+  return res.filter(r=>r.location).map((r,i)=>({r,i})).sort((x,y)=>rank(x.r)-rank(y.r)||x.i-y.i)
+    .map(({r})=>({name:name(r),lat:r.location.coordinates[1],lon:r.location.coordinates[0],kind:r.object_type==="unit"?"paikka":"osoite"}))
+    .filter(x=>{const k=x.name+x.kind;if(seen.has(k))return false;seen.add(k);return true}).slice(0,5)}
+$("addrForm").addEventListener("submit",async e=>{e.preventDefault();
+  const q=$("addr").value.trim();if(!q)return;
+  $("addrResults").innerHTML='<div class="note">Haetaan…</div>';
+  try{const r=await geocode(q);
+    if(!r.length){$("addrResults").innerHTML='<div class="note">Ei osumia Helsingistä. Tarkista kirjoitusasu.</div>';return}
+    $("addrResults").innerHTML=r.map((x,i)=>`<button type="button" data-a="${i}">${esc(x.name)} <span class="small">· ${x.kind}</span></button>`).join("");
+    $("addrResults").onclick=ev=>{const b=ev.target.closest("[data-a]");if(!b)return;const x=r[b.dataset.a];$("addrResults").innerHTML="";$("addr").value=x.name;setStart({name:x.name,lat:x.lat,lon:x.lon})};
+  }catch(err){console.error(err);$("addrResults").innerHTML='<div class="note">Osoitehaku ei juuri nyt toimi. Napauta karttaa tai valitse valmis paikka.</div>'}});
 
 // ---- Kohdelista
 const ll=p=>p.lat.toFixed(5)+","+p.lon.toFixed(5);
@@ -289,7 +354,7 @@ function renderChips(){
   $("chips").innerHTML=TAGS.map(t=>`<button class="chip" data-t="${esc(t)}" data-v="${pref[t]}" aria-pressed="${pref[t]!==0}">${pref[t]===1?"👍 ":pref[t]===-1?"✕ ":""}${esc(t)}</button>`).join("")}
 $("chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;pref[t]=pref[t]===0?1:pref[t]===1?-1:0;renderChips();plan()});
 $("starts").innerHTML=STARTS.map(([n],i)=>`<button class="chip" data-i="${i}">${n}</button>`).join("");
-$("starts").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(!b)return;const s=STARTS[b.dataset.i];start={name:s[0],lat:s[1],lon:s[2]};map.panTo([s[1],s[2]]);plan()});
+$("starts").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(!b)return;const s=STARTS[b.dataset.i];setStart({name:s[0],lat:s[1],lon:s[2]})});
 const upd=()=>{const v=+$("min").value;$("minOut").textContent=v;$("distOut").textContent=`Kävelyvauhdilla 4,5 km/h noin ${(v*SPEED/1000).toFixed(1).replace(".",",")} km, josta osa kuluu pysähdyksiin.`};
 let tm;$("min").addEventListener("input",()=>{upd();clearTimeout(tm);tm=setTimeout(plan,150)});
 
@@ -306,10 +371,10 @@ $("speakBtn").addEventListener("click",()=>{
 upd();
 Promise.all([fetch("data/kohteet.json").then(r=>r.json()),fetch("data/opastekstit.json").then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([d,g])=>{
   P=d.pois;TAGS=d.tags.filter(t=>P.some(p=>p.tags.includes(t)));TAGS.forEach(t=>pref[t]=0);guideTexts=g.texts||{};
-  $("areaTag").textContent="Vaihe 1 · "+d.area.name;
+  $("areaTag").textContent="Vaihe 2 · "+d.area.name;
   const n=k=>P.filter(p=>p.type===k).length;
   $("dataInfo").textContent=`${P.length} kohdetta alueelta ${d.area.name}: ${n("taide")} julkista taideteosta, ${n("museo")} museota, ${n("kirkko")} kirkkoa ja ${n("rakennus")} suojeltua rakennusta. Haettu ${d.generated}.${d.status?.finna==="ok"?"":" Historialliset kuvat haetaan Finnasta reitin kohteille sivua käytettäessä."}`;
-  const b=d.area.bbox;map.fitBounds([[b[1],b[0]],[b[3],b[2]]]);
+  AREA=d.area;$("startNow").textContent="Lähtöpaikka: "+start.name+".";const b=d.area.bbox;map.fitBounds([[b[1],b[0]],[b[3],b[2]]]);
   renderChips();drawAll();plan()}).catch(e=>{$("dataInfo").textContent="Aineiston lataus epäonnistui. Avaa sivu verkko-osoitteen kautta (ei tiedostona).";console.error(e)});
 }
 </script>

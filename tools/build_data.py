@@ -342,6 +342,8 @@ def main():
     ap.add_argument("--area", default="kaivopuisto-kruununhaka", choices=AREAS)
     ap.add_argument("--out", default="data/kohteet.json")
     ap.add_argument("--no-finna", action="store_true")
+    ap.add_argument("--buildings-before", type=int, default=1900,
+                    help="suojelluista rakennuksista otetaan mukaan vain ennen tätä vuotta valmistuneet (0 = kaikki)")
     ap.add_argument("--keep-photos", action="store_true", help="jos Finna ei vastaa, säilytä aiemman tiedoston kuvat")
     a = ap.parse_args()
     area = AREAS[a.area]
@@ -352,6 +354,9 @@ def main():
     churches = places(bbox, 314, "kirkko", "Kirkot")
     blds = buildings(bbox)
     blds = merge_named_buildings(museums + churches, blds)
+    if a.buildings_before:
+        blds = [b for b in blds if b["year"] and b["year"] < a.buildings_before]
+        log(f"Rakennuksia valmistunut ennen vuotta {a.buildings_before}: {len(blds)}")
     pois = art + museums + churches + blds
 
     status = {"finna": "ohitettu"}
