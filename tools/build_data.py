@@ -99,6 +99,46 @@ def era(year):
             return tag
 
 
+def open_license(perm):
+    """Palvelukartan kuvan käyttöoikeus avoimena lisenssinä (lyhenne, URL), tai None.
+    Hyväksytään CC0, CC BY ja CC BY-SA. Esim. 'Location only' ja NC/ND-lisenssit hylätään."""
+    p = (perm or "").strip()
+    if re.search(r"\b(NC|ND)\b|non-?commercial|no ?deriv", p, re.I):
+        return None
+    if re.search(r"\bCC0\b|zero|public domain", p, re.I):
+        return "CC0", "https://creativecommons.org/publicdomain/zero/1.0/deed.fi"
+    m = re.search(r"(?:creative commons|cc)\s*(BY(?:-SA)?)\s*(\d\.\d)", p, re.I)
+    if m:
+        kind, ver = m.group(1).upper(), m.group(2)
+        return f"CC {kind} {ver}", f"https://creativecommons.org/licenses/{kind.lower()}/{ver}/deed.fi"
+    return None
+
+
+def servicemap_photos(u, url, lat, lon):
+    """Palvelukartan kuvat (extra.kaupunkialusta.*), vain avoimella lisenssillä."""
+    e = u.get("extra") or {}
+    split = lambda k: [x.strip() for x in str(e.get(k) or "").split("\n")]
+    urls, perms, srcs, caps = (split("kaupunkialusta." + k) for k in ("photoUrl", "photoPermission", "photoSource", "photoFi"))
+    out = []
+    for i, img in enumerate(urls):
+        lic = open_license(perms[i] if i < len(perms) else "")
+        src = (srcs[i] if i < len(srcs) else "") or ""
+        # Lähdekentässä voi olla tarkempi lisenssi (esim. "...Share Alike 4.0... Attribution: X"): sitä noudatetaan.
+        src_lic = open_license(re.sub(r"attribution-share ?alike", "BY-SA", src, flags=re.I).replace("Creative Commons Attribution", "CC BY"))
+        if src_lic:
+            lic = src_lic
+            m = re.search(r"Attribution:\s*(.+)$", src)
+            src = m.group(1).strip() if m else src
+        if not img.startswith("https://") or not lic:
+            continue
+        out.append({
+            "source": "Palvelukartta", "lat": lat, "lon": lon, "title": (caps[i] if i < len(caps) else "") or fi(u["name"]),
+            "year": None, "author": src or None, "organisation": None,
+            "license": lic[0], "licenseUrl": lic[1], "terms": None, "image": img, "record": url, "fromSource": True,
+        })
+    return out
+
+
 def public_art(bbox):
     units = servicemap_units(767, bbox)
     pois = []
@@ -139,8 +179,8 @@ def public_art(bbox):
         pois.append({
             "id": f"art-{u['id']}", "type": "taide", "name": name, "lat": round6(lat), "lon": round6(lon),
             "address": addr or None, "year": year, "artist": artist, "tags": tags, "facts": facts,
-            "links": [{"label": "Palvelukartta", "url": url}],
-            "picture": {"url": u.get("picture_url"), "caption": fi(u.get("picture_caption"))} if u.get("picture_url") else None,
+            "links": [{"label": "Katso kuva palvelukartassa" if u.get("picture_url") else "Palvelukartta", "url": url}],
+            "photos": servicemap_photos(u, url, round6(lat), round6(lon)),
             "sources": {"palvelukartta": {"name": "Helsingin palvelukartta / HAM Helsingin taidemuseo", "url": url, "license": SM_LICENSE}},
         })
     log(f"Julkinen taide: {len(pois)}")
@@ -160,7 +200,8 @@ def places(bbox, service, kind, tag):
             "id": f"{kind}-{u['id']}", "type": kind, "name": fi(u["name"]), "lat": round6(lat), "lon": round6(lon),
             "address": fi(u.get("street_address")), "year": None, "tags": [tag], "vtj_prt": u.get("vtj_prt"),
             "facts": [{"text": desc, "source": "palvelukartta"}] if desc else [],
-            "links": [{"label": "Palvelukartta", "url": url}] + ([{"label": "Kotisivu", "url": fi(u.get("www"))}] if fi(u.get("www")) else []),
+            "links": [{"label": "Katso kuva palvelukartassa" if u.get("picture_url") else "Palvelukartta", "url": url}] + ([{"label": "Kotisivu", "url": fi(u.get("www"))}] if fi(u.get("www")) else []),
+            "photos": servicemap_photos(u, url, round6(lat), round6(lon)),
             "sources": {"palvelukartta": {"name": "Helsingin palvelukartta", "url": url, "license": SM_LICENSE}},
         })
     # Sama paikka voi olla palvelukartassa useana yksikkönä (esim. "Kallion kirkko" ja
@@ -398,7 +439,7 @@ def main():
                     for p in pois:
                         o = old.get(p["id"])
                         if o and o.get("photos"):
-                            p["photos"] = o["photos"]
+                            p["photos"] = p.get("photos", []) + [x for x in o["photos"] if x.get("source") != "Palvelukartta"]
                             p["tags"].append("Vanhat valokuvat")
                             p["sources"]["finna"] = o["sources"].get("finna")
                 except FileNotFoundError:
@@ -406,6 +447,8 @@ def main():
 
     for p in pois:
         p.pop("vtj_prt", None)
+        if not p.get("photos"):
+            p.pop("photos", None)
     pois.sort(key=lambda p: p["id"])
     out = {
         "generated": date.today().isoformat(), "area": area, "status": status,

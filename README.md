@@ -20,6 +20,7 @@ Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopa
 | Rakennusten valmistumisvuosi, kerrosluku | `kartta.hel.fi` WFS `avoindata:Rakennukset_piste_rekisteritiedot` | CC BY 4.0 |
 | Historialliset valokuvat | Finna `api.finna.fi/v1/search`: koordinaattihaku (50 m) ja nimi-/osoitehaku (kuvan otsikossa oltava kohteen nimi tai osoite). Vain PDM, CC0, CC BY ja CC BY-SA. Finna estää palvelinhaut, joten sovellus hakee kuvat selaimessa reitin kohteille. | kuvakohtainen |
 | Nykykuvat | Wikimedia Commons `commons.wikimedia.org/w/api.php` (geosearch 50 m). Vain CC0, public domain, CC BY ja CC BY-SA. | kuvakohtainen |
+| Kohteiden omat kuvat | Palvelukartta, `extra.kaupunkialusta.photoUrl/photoPermission/photoSource`. Vain avoimet lisenssit (CC0, CC BY, CC BY-SA); esim. "Location only" ja HAMin taideteoskuvat (ei käyttöoikeustietoa) jätetään pois, niihin linkki palvelukartassa. | kuvakohtainen |
 | Osoitehaku (sovelluksessa) | Palvelukartan haku `api.hel.fi/servicemap/v2/search` | CC BY 4.0 |
 | Taustakartta | OpenStreetMap | ODbL |
 | Kävelyreititys (sovelluksessa) | FOSSGIS OSRM `routing.openstreetmap.de/routed-foot` (trip). Selaimesta tulevat haut rajoitettu n. yhteen 10 sekunnissa. Vaihdettavissa `ROUTER`-oliossa (`index.html`). | ODbL (OSM) |

@@ -360,9 +360,10 @@ function srcLine(p,key){const s=p.sources?.[key];if(!s)return"";return `<span cl
 function factHtml(p,f){const long=f.text.length>320;
   const body=long?`<details><summary>${esc(f.text.slice(0,200).replace(/\s+\S*$/,""))}… Lue lisää</summary>${esc(f.text)}</details>`:esc(f.text);
   return `<div class="fact">${body}${srcLine(p,f.source)}</div>`}
-function photosHtml(p){const list=p.photos||photosFor(p);if(!list?.length)return"";
+// Kohteen omat kuvat (palvelukartta, avoin lisenssi) ensin, sitten haetut Finna- ja Commons-kuvat.
+function photosHtml(p){const list=[...(p.photos||[]).map(ph=>({...ph,near:0})),...photosFor(p)].slice(0,4);if(!list.length)return"";
   const short=t=>{t=String(t||"");return t.length>140?t.slice(0,140).replace(/\s+\S*$/,"")+"…":t};
-  return `<div class="photos">${list.map(ph=>`<figure><a href="${esc(ph.record)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(ph.image)}" alt="${esc(short(ph.title))}"></a><figcaption>${ph.near?`<b>Kuva lähistöltä, noin ${Math.round(ph.near/10)*10||10} m.</b> `:""}${esc(short(ph.title))}${ph.year?", "+esc(ph.year):""}. ${ph.author?"Kuva: "+esc(ph.author)+". ":""}${esc(ph.organisation||"")} · ${ph.licenseUrl?`<a href="${esc(ph.licenseUrl)}" target="_blank" rel="noopener">${esc(ph.license)}</a>`:esc(ph.license)} · <a href="${esc(ph.record)}" target="_blank" rel="noopener">${esc(ph.source||"Finna")}</a>${ph.terms?`<details><summary>Käyttöehdot</summary>${esc(ph.terms)}</details>`:""}</figcaption></figure>`).join("")}</div>`}
+  return `<div class="photos">${list.map(ph=>`<figure><a href="${esc(ph.record)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(ph.image)}" alt="${esc(short(ph.title))}"></a><figcaption>${ph.near?`<b>Kuva lähistöltä, noin ${Math.round(ph.near/10)*10||10} m.</b> `:""}${esc(short(ph.title))}${ph.year?", "+esc(ph.year):""}. ${ph.author?(ph.source==="Palvelukartta"?"Kuvan lähde: ":"Kuva: ")+esc(ph.author)+". ":""}${esc(ph.organisation||"")} · ${ph.licenseUrl?`<a href="${esc(ph.licenseUrl)}" target="_blank" rel="noopener">${esc(ph.license)}</a>`:esc(ph.license)} · <a href="${esc(ph.record)}" target="_blank" rel="noopener">${esc(ph.source||"Finna")}</a>${ph.terms?`<details><summary>Käyttöehdot</summary>${esc(ph.terms)}</details>`:""}</figcaption></figure>`).join("")}</div>`}
 
 // ---- Kuvat haetaan selaimessa reitin kohteille kahdesta avoimesta lähteestä:
 //  * Finna (historialliset kuvat): koordinaattihaku ja nimi-/osoitehaku. Palvelimelta haku on estetty.
@@ -479,7 +480,7 @@ async function commonsFor(p){
 function renderPhotos(){owners=photoOwners();route.forEach((p,i)=>{const el=document.getElementById("ph-"+i);if(el)el.innerHTML=photosHtml(p)})}
 async function loadPhotos(){
   owners=photoOwners();
-  const want=route.filter(p=>!p.photos&&!(p.id in photoCache)&&!photoPending.has(p.id));
+  const want=route.filter(p=>!(p.id in photoCache)&&!photoPending.has(p.id));
   want.forEach(p=>photoPending.add(p.id));
   let k=0;
   const worker=async()=>{while(k<want.length){const p=want[k++];
