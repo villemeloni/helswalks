@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Finna-testi · HelsWalks</title>
+<title>Kuvalähteiden testi · HelsWalks</title>
 <style>
 body{font:15px/1.5 system-ui,sans-serif;margin:16px;max-width:900px}
 button{font:inherit;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid #14213a;background:#14213a;color:#fff;font-weight:600;margin:4px 8px 4px 0}
@@ -11,8 +11,8 @@ pre{white-space:pre-wrap;word-break:break-all;background:#f3f1ea;padding:12px;bo
 </style>
 </head>
 <body>
-<h1>Finna-testi</h1>
-<p>Sivu kokeilee Finnan rajapintaa tästä selaimesta viidellä tavalla Senaatintorin kohdalla. Paina <b>Aja testi</b>, odota hetki ja paina <b>Kopioi tulos</b>. Liitä tulos sitten Claudelle.</p>
+<h1>Kuvalähteiden testi</h1>
+<p>Sivu kokeilee Finnan ja Wikimedia Commonsin rajapintoja tästä selaimesta Senaatintorin ja Tuomiokirkon kohdalla. Paina <b>Aja testi</b>, odota hetki ja paina <b>Kopioi tulos</b>. Liitä tulos sitten Claudelle.</p>
 <button id="run">Aja testi</button><button id="copy">Kopioi tulos</button>
 <pre id="out">Ei vielä ajettu.</pre>
 <script>
@@ -24,6 +24,7 @@ const variants=[
   ["C: geofilt",[["filter[]",`{!geofilt sfield=location_geo pt=${lat},${lon} d=0.2}`]]],
   ["E: location_geo IsWithin(ENVELOPE)",[["filter[]",`location_geo:"IsWithin(${env})"`]]],
   ["D: hakusana Senaatintori (vertailu)",[["lookfor","Senaatintori"]]],
+  ["F: nimihaku \"Helsingin Tuomiokirkko\" AND Helsinki",[["lookfor",'"Helsingin Tuomiokirkko" AND Helsinki']]],
 ];
 const out=document.getElementById("out");
 async function run(){
@@ -47,6 +48,14 @@ async function run(){
     }catch(e){lines.push("VIRHE: "+e)}
     out.textContent=lines.join("\n");
   }
+  // G: Wikimedia Commons, kuvat 50 m säteellä Tuomiokirkosta
+  lines.push("","== G: Wikimedia Commons, geohaku Tuomiokirkko 50 m");
+  try{
+    const q=new URLSearchParams({action:"query",format:"json",origin:"*",generator:"geosearch",ggscoord:"60.17032|24.95222",ggsradius:"50",ggsnamespace:"6",ggslimit:"10",prop:"imageinfo|coordinates",iiprop:"url|extmetadata",iiurlwidth:"480",iiextmetadatafilter:"LicenseShortName|Artist|NonFree"});
+    const r=await fetch("https://commons.wikimedia.org/w/api.php?"+q);lines.push("HTTP "+r.status);
+    const d=await r.json(),pages=Object.values(d.query?.pages||{});lines.push("kuvia: "+pages.length);
+    for(const pg of pages.slice(0,5)){const m=pg.imageinfo?.[0]?.extmetadata||{};lines.push(`- ${pg.title} | ${m.LicenseShortName?.value} | coords: ${JSON.stringify(pg.coordinates||null).slice(0,80)}`)}
+  }catch(e){lines.push("VIRHE: "+e)}
   out.textContent=lines.join("\n");
 }
 document.getElementById("run").onclick=run;
