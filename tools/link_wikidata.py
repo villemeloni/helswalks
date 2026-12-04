@@ -41,6 +41,8 @@ SELECT ?item ?coord ?img ?cat ?l ?addr WHERE {{
   OPTIONAL {{ ?item wdt:P18 ?img }}
   OPTIONAL {{ ?item wdt:P373 ?cat }}
   FILTER(BOUND(?img) || BOUND(?cat))
+  # kaupunginosat ja muut alueet (asukasluku) eivät ole kohteita, vaikka nimi osuisi
+  FILTER NOT EXISTS {{ ?item wdt:P1082 [] }}
   OPTIONAL {{ ?item rdfs:label ?l . FILTER(LANG(?l) IN ("fi", "sv", "en", "mul")) }}
   OPTIONAL {{ ?item wdt:P6375 ?addr }}
 }}"""
@@ -111,6 +113,9 @@ def name_score(names, labels):
             if n == l:
                 return 2
             short, long_ = sorted((n, l), key=len)
+            # numerot (osoitteen talonumero) täsmättävä: "Albertinkatu 23" ei ole katu "Albertinkatu"
+            if set(re.findall(r"\d+", n)) - set(re.findall(r"\d+", l)):
+                continue
             if len(short) >= 8 and re.search(r"\b" + re.escape(short) + r"\b", long_):
                 best = 1
     return best
@@ -214,6 +219,10 @@ def main():
         lines.append(f"| {TYPES[t]} | {n} | [{l}](https://www.wikidata.org/wiki/{q}) | {d} m | {why} |")
     report = "\n".join(lines)
     print(report)
+    print("\nKaikki muut kuin täsmälliset nimiosumat:")
+    for t, n, l, q, d, why in examples:
+        if why != "nimi":
+            print(f"  {TYPES[t]}: {n} -> {l} ({q}, {d} m, {why})")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
             f.write(report + "\n")
