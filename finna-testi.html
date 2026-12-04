@@ -12,7 +12,7 @@ pre{white-space:pre-wrap;word-break:break-all;background:#f3f1ea;padding:12px;bo
 </head>
 <body>
 <h1>Finna-testi</h1>
-<p>Sivu kokeilee Finnan rajapintaa tästä selaimesta neljällä tavalla Senaatintorin kohdalla. Paina <b>Aja testi</b>, odota hetki ja paina <b>Kopioi tulos</b>. Liitä tulos sitten Claudelle.</p>
+<p>Sivu kokeilee Finnan rajapintaa tästä selaimesta viidellä tavalla Senaatintorin kohdalla. Paina <b>Aja testi</b>, odota hetki ja paina <b>Kopioi tulos</b>. Liitä tulos sitten Claudelle.</p>
 <button id="run">Aja testi</button><button id="copy">Kopioi tulos</button>
 <pre id="out">Ei vielä ajettu.</pre>
 <script>
@@ -22,6 +22,7 @@ const variants=[
   ["A: ~location_geo Intersects(ENVELOPE)",[["filter[]",`~location_geo:"Intersects(${env})"`]]],
   ["B: location_geo Intersects(ENVELOPE)",[["filter[]",`location_geo:"Intersects(${env})"`]]],
   ["C: geofilt",[["filter[]",`{!geofilt sfield=location_geo pt=${lat},${lon} d=0.2}`]]],
+  ["E: location_geo IsWithin(ENVELOPE)",[["filter[]",`location_geo:"IsWithin(${env})"`]]],
   ["D: hakusana Senaatintori (vertailu)",[["lookfor","Senaatintori"]]],
 ];
 const out=document.getElementById("out");
@@ -42,7 +43,7 @@ async function run(){
       let d;try{d=JSON.parse(txt)}catch{lines.push("Ei JSONia: "+txt.slice(0,200));continue}
       lines.push("status: "+d.status+", resultCount: "+d.resultCount);
       for(const rec of (d.records||[]).slice(0,4))
-        lines.push(`- ${rec.title} (${rec.year||"?"}) | rights: ${JSON.stringify(rec.imageRights||null).slice(0,120)} | geo: ${JSON.stringify(rec.geoLocations||null).slice(0,200)} | images: ${(rec.images||[]).length}`);
+        lines.push(`- ${rec.title} (${rec.year||"?"}) | rights: ${JSON.stringify(rec.imageRights||null).slice(0,120)} | geo: ${JSON.stringify(rec.geoLocations||null).slice(0,200)} | images: ${JSON.stringify((rec.images||[])[0]||null)}`);
     }catch(e){lines.push("VIRHE: "+e)}
     out.textContent=lines.join("\n");
   }
