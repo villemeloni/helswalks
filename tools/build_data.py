@@ -271,7 +271,7 @@ def license_ok(lic):
 
 
 def parse_point(s):
-    m = re.match(r"POINT\(([-\d.]+) ([-\d.]+)\)", s or "")
+    m = re.match(r"POINT\s*\(\s*([-\d.]+)\s+([-\d.]+)\s*\)", s or "")
     return (float(m.group(1)), float(m.group(2))) if m else None
 
 
