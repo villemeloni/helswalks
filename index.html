@@ -88,6 +88,17 @@ input[type=range]{width:100%;accent-color:var(--blue);height:32px}
 .nav{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--blue);text-decoration:none;margin-right:16px}
 .nav:hover,.btnlink:hover{text-decoration:underline}
 
+#navbar{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--ink);color:var(--bg);padding:12px max(4vw,14px) calc(12px + env(safe-area-inset-bottom));display:grid;gap:6px;box-shadow:0 -4px 18px #0005}
+#navbar[hidden]{display:none}
+#navbar .nx{font-size:13px;opacity:.85}
+#navbar h3{font-size:19px}
+#navbar .d{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#navbar .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#navbar button{border-color:var(--bg);color:var(--bg);min-height:40px;padding:0 14px}
+#navbar button.go{background:var(--acc);border-color:var(--acc);color:#14213a}
+body.navigating{padding-bottom:190px}
+.num.done{background:#8a93a3}
+.num.next{box-shadow:0 0 0 4px var(--acc),0 1px 4px #0006}
 footer{padding:24px max(5vw,16px) 40px;max-width:1400px;margin:0 auto;color:var(--mute);font-size:14px}
 footer details{margin-top:8px}
 footer table{border-collapse:collapse;margin-top:10px;width:100%;max-width:820px}
@@ -144,16 +155,25 @@ footer a{color:inherit}
     <div class="guidebar">
       <h2>Kierroksesi</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="primary" id="walkBtn" hidden>🚶 Aloita kävely</button>
         <button id="speakBtn" hidden>▶ Kuuntele</button>
         <a id="mapsAll" class="btnlink" href="https://www.google.com/maps" target="_blank" rel="noopener">Avaa kierros karttasovelluksessa ↗</a>
       </div>
     </div>
+    <div class="note" id="walkNote"></div>
     <div class="small" id="mapsNote"></div>
     <div class="small" id="finnaNote"></div>
     <ol class="stops" id="stops"></ol>
   </section>
 </div>
 </main>
+
+<div id="navbar" hidden role="region" aria-label="Navigointi">
+  <div class="nx" id="navStep"></div>
+  <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h3 id="navName"></h3><span class="d" id="navDist" aria-live="polite"></span></div>
+  <div class="nx" id="navInfo"></div>
+  <div class="row"><button class="go" id="navArrive">Olen perillä</button><button id="navRepeat">🔊 Toista</button><button id="navSkip">Ohita</button><button id="navStop">Lopeta</button></div>
+</div>
 
 <footer>
   <p><b>Aineisto.</b> <span id="dataInfo">Ladataan…</span> Kohteiden tekstit ovat lähteistä sellaisinaan, ja jokaisen tiedon alla näkyy sen lähde. Sovellus ei keksi kohteista tietoja.</p>
@@ -164,6 +184,7 @@ footer a{color:inherit}
   <tr><td>Mieltymykset</td><td>Peukutetaan valmiita kategorioita yksi kerrallaan</td><td>Teemat peukutetaan tai rajataan pois yhdellä napautuksella</td></tr>
   <tr><td>Opastus</td><td>Kohteiden kuvaustekstit sellaisenaan</td><td>Lähdetekstit ja lähteet näkyvissä; Clauden kirjoittamalle opastukselle on valmis paikka (tulossa)</td></tr>
   <tr><td>Reitti</td><td>Reititys tieverkolla Azure-palvelussa</td><td>Kohteiden valinta aikabudjettiin selaimessa, kävelyreitti ja järjestys katuja ja polkuja pitkin avoimella reitittimellä (FOSSGIS / OSRM, OpenStreetMap)</td></tr>
+  <tr><td>Navigointi</td><td>Navigointi Google Mapsissa</td><td>Seuraava kohde ja etäisyys näkyvät sovelluksessa; opastus alkaa ääneen n. 30 m päässä kohteesta (selaimen puhesynteesi)</td></tr>
   <tr><td>Lähtöpaikka</td><td>Oma sijainti</td><td>Oma sijainti, osoitehaku (palvelukartta), kartta tai valmis paikka</td></tr>
   <tr><td>Data</td><td>Palvelukartta, rakennustiedot, Finna, Kyppi</td><td>Palvelukartta, kaupungin rakennusaineistot ja Finna, tallennettu valmiiksi tiedostoon</td></tr>
   </tbody></table></details>
@@ -176,7 +197,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const SPEED=75,DWELL=2;            // m/min (n. 4,5 km/h) ja pysähdys minuutteina
 const BASE={taide:1,museo:1,kirkko:1,rakennus:0.8};  // suojellut rakennukset (ennen 1900) hieman muita vähemmän painoa
 const STARTS=[["Kaivohuone",60.1561,24.9549],["Kauppatori",60.1675,24.9547],["Senaatintori",60.1695,24.9525],["Rautatientori",60.1710,24.9430],["Finlandia-talo",60.1759,24.9327],["Hakaniemen tori",60.1795,24.9513],["Kallion kirkko",60.1843,24.9494]];
-let TAGS=[],P=[],pref={},start={lat:60.1561,lon:24.9549,name:"Kaivohuone"},route=[],guideTexts={},sources={};
+let nav=null,TAGS=[],P=[],pref={},start={lat:60.1561,lon:24.9549,name:"Kaivohuone"},route=[],guideTexts={},sources={};
 
 const KX=55400,KY=111320;           // metriä asteessa n. 60°N
 let DETOUR=1.25;  // kiertokerroin: kävelymatka katuja pitkin / linnuntie; tarkentuu jokaisesta reitityksestä
@@ -186,6 +207,7 @@ function score(p){let s=BASE[p.type]??1;for(const t of p.tags)s+=(pref[t]||0)*2;
 function len(r){let d=0;for(let i=0;i<r.length-1;i++)d+=dist(r[i],r[i+1]);return d}
 
 function plan(){
+  if(nav)stopNav();
   const budget=+$("min").value,reach=budget*SPEED/2;
   let r=[start,start],pool=P.filter(p=>score(p)>0.5&&dist(start,p)<reach);
   for(;;){let best=null;const L=len(r);
@@ -273,10 +295,10 @@ function drawMap(){
   if(walked.geom)L.polyline(walked.geom,{color:cssVar("--route"),weight:5,opacity:.85,lineJoin:"round"}).addTo(routeLayer);
   else L.polyline(r.map(p=>[p.lat,p.lon]),{color:cssVar("--route"),weight:4,dashArray:"2 9",lineCap:"round"}).addTo(routeLayer);
   $("legend").innerHTML=walked.geom?"Kävelyreitti katuja pitkin · "+ROUTER.attribution:walked.failed||!route.length?"Reitti linnuntietä":"Haetaan kävelyreittiä…";
-  route.forEach((p,i)=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="num">${i+1}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),title:p.name})
+  route.forEach((p,i)=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="num${nav&&i<nav.i?" done":""}${nav&&i===nav.i?" next":""}">${i+1}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),title:p.name})
     .on("click",()=>document.getElementById("stop-"+i)?.scrollIntoView({behavior:"smooth",block:"center"})).addTo(routeLayer));
   L.marker([start.lat,start.lon],{icon:L.divIcon({className:"",html:'<div class="startpin"></div>',iconSize:[22,22],iconAnchor:[11,11]}),title:"Lähtö"}).bindTooltip("Lähtö",{permanent:true,direction:"top",offset:[0,-10]}).addTo(routeLayer)}
-map.on("click",e=>setStart({name:"kartalta valitsemasi paikka",lat:e.latlng.lat,lon:e.latlng.lng},false));
+map.on("click",e=>!nav&&setStart({name:"kartalta valitsemasi paikka",lat:e.latlng.lat,lon:e.latlng.lng},false));
 
 // ---- Lähtöpaikka: oma sijainti, osoitehaku, kartta tai valmis paikka
 let AREA=null,me=null,meMarker=null,meCircle=null,watchId=null;
@@ -290,7 +312,8 @@ function showMe(pos){
   const {latitude:lat,longitude:lon,accuracy:acc}=pos.coords;me={lat,lon,acc};
   if(!meMarker){meMarker=L.marker([lat,lon],{icon:L.divIcon({className:"",html:'<div class="mepin"></div>',iconSize:[18,18],iconAnchor:[9,9]}),title:"Sijaintisi",zIndexOffset:1000}).addTo(map);
     meCircle=L.circle([lat,lon],{radius:acc,color:"#1a73e8",weight:1,fillOpacity:.1,interactive:false}).addTo(map)}
-  else{meMarker.setLatLng([lat,lon]);meCircle.setLatLng([lat,lon]).setRadius(acc)}}
+  else{meMarker.setLatLng([lat,lon]);meCircle.setLatLng([lat,lon]).setRadius(acc)}
+  if(nav){if(!map.getBounds().pad(-0.25).contains([lat,lon]))map.panTo([lat,lon]);updateNav()}}
 const GEO_ERR={1:"Sijainnin käyttö estettiin. Salli sijainti selaimen asetuksista tälle sivulle, tai valitse lähtöpaikka muulla tavalla.",2:"Sijaintia ei saatu selvitettyä. Kokeile ulkona uudelleen.",3:"Sijainnin haku kesti liian kauan. Kokeile uudelleen."};
 $("hereBtn").addEventListener("click",()=>{
   if(!("geolocation" in navigator)){$("geoNote").textContent="Selaimesi ei tue sijaintia.";return}
@@ -477,6 +500,7 @@ function guideHtml(p){const g=guideTexts[p.id];if(!g)return"";
 const legTxt=m=>(m<1000?Math.round(m/10)*10+" m":(m/1000).toFixed(1).replace(".",",")+" km")+", "+Math.max(1,Math.round(m/SPEED))+" min";
 function renderStops(){
   owners=photoOwners();
+  $("walkBtn").hidden=!route.length||!!nav;
   const a=$("mapsAll");a.href=gmAll();a.hidden=!route.length;$("speakBtn").hidden=!route.length||!("speechSynthesis" in window);
   $("mapsNote").textContent="Navigointilinkit avaavat Google Mapsin kävelytilassa."+(route.length>10?" Google Maps ottaa reitille enintään 10 kohdetta, joten loppuihin käytä kohteiden omia linkkejä.":"");
   $("stops").innerHTML=route.map((p,i)=>`<li id="stop-${i}"><span class="n">${i+1}</span><h3>${esc(p.name)}</h3>
@@ -493,6 +517,74 @@ const upd=()=>{const v=+$("min").value;$("minOut").textContent=v;$("distOut").te
 let tm;$("min").addEventListener("input",()=>{upd();clearTimeout(tm);tm=setTimeout(plan,150)});
 
 // ---- Ääneen luku (selaimen puhesynteesi)
+// ---- Navigointi (vaihe 4): seuraava kohde ja etäisyys; opastus alkaa ääneen n. 30 m päässä kohteesta.
+const ARRIVE_M=30;
+const fiVoice=()=>("speechSynthesis" in window)?speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith("fi")):null;
+// Pitkä teksti luetaan lauseittain: osa selaimista katkaisee yli n. 15 sekunnin puheen.
+function speak(text){
+  if(!("speechSynthesis" in window))return;
+  speechSynthesis.cancel();
+  const parts=String(text).match(/[^.!?]+[.!?]*/g)||[text],chunks=[];
+  for(const s of parts){const last=chunks.length-1;if(last>=0&&(chunks[last]+s).length<220)chunks[last]+=s;else chunks.push(s)}
+  const v=fiVoice();
+  for(const c of chunks){if(!c.trim())continue;const u=new SpeechSynthesisUtterance(c.trim());u.lang="fi-FI";if(v)u.voice=v;speechSynthesis.speak(u)}}
+function trimText(t,max){t=String(t).replace(/\s+/g," ").trim();if(t.length<=max)return t;
+  const cut=t.slice(0,max),end=Math.max(cut.lastIndexOf(". "),cut.lastIndexOf("! "),cut.lastIndexOf("? "));return end>100?cut.slice(0,end+1):cut+"…"}
+const distTxt=m=>m<1000?Math.round(m/5)*5+" m":(m/1000).toFixed(1).replace(".",",")+" km";
+function navTarget(){if(!nav)return null;
+  if(nav.i<route.length)return route[nav.i];
+  if(nav.i===route.length)return {name:"Paluu lähtöpaikkaan ("+start.name+")",lat:start.lat,lon:start.lon,home:true};
+  return null}
+function stopSpeech(i){const p=route[i];
+  const body=(guideTexts[p.id]?.text)||p.facts.map(f=>f.text).join(" ");
+  const next=i+1<route.length?` Seuraava kohde on ${route[i+1].name}, noin ${distTxt(crow(p,route[i+1])*DETOUR)} päässä.`:" Tämä oli kierroksen viimeinen kohde. Seuraavaksi palataan lähtöpaikkaan.";
+  return `Kohde ${i+1}: ${p.name}. ${trimText(body,900)}${next}`}
+async function keepAwake(){try{if("wakeLock" in navigator&&nav)nav.wake=await navigator.wakeLock.request("screen")}catch(e){console.warn("wakeLock",e)}}
+document.addEventListener("visibilitychange",()=>{if(nav&&document.visibilityState==="visible")keepAwake()});
+function startNav(){
+  if(!route.length)return;
+  if(!walked.routed&&!walked.failed){$("walkNote").textContent="Odota hetki, kävelyreittiä haetaan vielä.";return}
+  if(!("geolocation" in navigator)||!window.isSecureContext){$("walkNote").textContent="Navigointi tarvitsee sijainnin, joka toimii vain https-osoitteessa ja sijaintia tukevassa selaimessa.";return}
+  $("walkNote").textContent="";
+  nav={i:0,last:-1,wake:null,timer:setInterval(()=>nav&&updateNav(),3000)};  // tarkistus myös paikallaan seistessä
+  if(watchId===null)watchId=navigator.geolocation.watchPosition(showMe,err=>{if(nav)$("navInfo").textContent=GEO_ERR[err.code]||"Sijaintia ei saatu."},{enableHighAccuracy:true,maximumAge:5000});
+  keepAwake();
+  document.body.classList.add("navigating");$("navbar").hidden=false;$("walkBtn").hidden=true;
+  // Ensimmäinen puhe käynnistetään painalluksesta: osa selaimista sallii myöhemmän automaattisen puheen vasta tämän jälkeen.
+  speak(`Kierros alkaa. Ensimmäinen kohde on ${route[0].name}. Opastus alkaa, kun olet noin ${ARRIVE_M} metrin päässä kohteesta.`);
+  drawMap();updateNav();
+  if(me)map.setView([me.lat,me.lon],Math.max(map.getZoom(),16))}
+function updateNav(){
+  const t=navTarget();
+  if(!t){$("navStep").textContent="Kierros valmis";$("navName").textContent="Kiitos kävelystä!";$("navDist").textContent="";$("navInfo").textContent="";
+    $("navArrive").hidden=$("navSkip").hidden=true;return}
+  $("navArrive").hidden=$("navSkip").hidden=false;
+  $("navStep").textContent=t.home?"Kaikki kohteet käyty":`Seuraava kohde ${nav.i+1}/${route.length}`;
+  $("navName").textContent=t.home?t.name:t.name;
+  if(!me){$("navDist").textContent="";$("navInfo").textContent="Odotetaan sijaintia…";return}
+  const d=crow(me,t);
+  $("navDist").textContent=distTxt(d);
+  $("navInfo").textContent=`linnuntietä · kävellen noin ${Math.max(1,Math.round(d*DETOUR/SPEED))} min · sijainnin tarkkuus ±${Math.round(me.acc)} m`+(me.acc>50?" (heikko, opastus ei ehkä käynnisty itsestään)":"");
+  if((d<=ARRIVE_M&&me.acc<=50)||d<=15){
+    // lähekkäiset kohteet: seuraava opastus odottaa, kunnes edellinen on luettu loppuun
+    if(nav.last>=0&&"speechSynthesis" in window&&(speechSynthesis.speaking||speechSynthesis.pending)){$("navInfo").textContent="Olet perillä. Opastus alkaa, kun edellinen on luettu loppuun.";return}
+    arrive()}}
+function arrive(){
+  if(!nav)return;const i=nav.i;
+  if(i<route.length){nav.last=i;nav.i++;speak(stopSpeech(i));
+    document.getElementById("stop-"+i)?.scrollIntoView({behavior:"smooth",block:"start"})}
+  else if(i===route.length){nav.i++;speak("Olet palannut lähtöpaikkaan. Kierros on valmis. Kiitos kävelystä!")}
+  drawMap();updateNav()}
+function stopNav(){
+  if(!nav)return;try{nav.wake?.release()}catch{}clearInterval(nav.timer);
+  nav=null;if("speechSynthesis" in window)speechSynthesis.cancel();
+  document.body.classList.remove("navigating");$("navbar").hidden=true;$("walkBtn").hidden=!route.length;drawMap()}
+$("walkBtn").addEventListener("click",startNav);
+$("navArrive").addEventListener("click",arrive);
+$("navSkip").addEventListener("click",()=>{if(!nav)return;nav.i++;if("speechSynthesis" in window)speechSynthesis.cancel();drawMap();updateNav()});
+$("navRepeat").addEventListener("click",()=>{if(!nav)return;if(nav.last>=0)speak(stopSpeech(nav.last));else if(route[0])speak(`Ensimmäinen kohde on ${route[0].name}.`)});
+$("navStop").addEventListener("click",stopNav);
+
 function stopSpeak(){if("speechSynthesis" in window)speechSynthesis.cancel();$("speakBtn").textContent="▶ Kuuntele"}
 $("speakBtn").addEventListener("click",()=>{
   if(speechSynthesis.speaking){stopSpeak();return}
