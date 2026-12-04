@@ -64,6 +64,12 @@ def fi(d):
     return d.get("fi") or d.get("en") or d.get("sv")
 
 
+def slug(s):
+    """Pysyvä tunniste osoitteesta, esim. 'Liisankatu 1 a' -> 'liisankatu-1-a'."""
+    s = str(s).lower().translate(str.maketrans("åäöé", "aaoe"))
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+
+
 def round6(x):
     return round(x, 6)
 
@@ -71,7 +77,7 @@ def round6(x):
 # ---------------------------------------------------------------- Palvelukartta
 def servicemap_units(service, bbox):
     url = f"{SM}/unit/"
-    params = {"service": service, "bbox": ",".join(map(str, bbox)), "bbox_srid": 4326, "page_size": 500}
+    params = {"service": service, "municipality": "helsinki", "bbox": ",".join(map(str, bbox)), "bbox_srid": 4326, "page_size": 500}
     out = []
     data = get_json(url, params)
     while True:
@@ -157,8 +163,15 @@ def places(bbox, service, kind, tag):
             "links": [{"label": "Palvelukartta", "url": url}] + ([{"label": "Kotisivu", "url": fi(u.get("www"))}] if fi(u.get("www")) else []),
             "sources": {"palvelukartta": {"name": "Helsingin palvelukartta", "url": url, "license": SM_LICENSE}},
         })
-    log(f"{tag}: {len(pois)}")
-    return pois
+    # Sama paikka voi olla palvelukartassa useana yksikkönä (esim. "Kallion kirkko" ja
+    # "Kallion kirkon torni"): pidetään lyhytnimisin, jos toinen on alle 40 m päässä.
+    pois.sort(key=lambda p: len(p["name"]))
+    kept = []
+    for p in pois:
+        if not any(dist_m(p["lat"], p["lon"], k["lat"], k["lon"]) < 40 for k in kept):
+            kept.append(p)
+    log(f"{tag}: {len(kept)} (yhdistetty {len(pois) - len(kept)} päällekkäistä)")
+    return kept
 
 
 # ---------------------------------------------------------------- Rakennukset
@@ -194,6 +207,18 @@ def buildings(bbox):
     reg = wfs("Rakennukset_piste_rekisteritiedot", bbox)
     log(f"Suojellut rakennusalueet: {len(prot)}, rekisteripisteet: {len(reg)}")
     regpts = [(f["geometry"]["coordinates"][0], f["geometry"]["coordinates"][1], f["properties"]) for f in reg if f.get("geometry")]
+    # Ruudukkoindeksi (n. 50 m ruudut), jotta koko Helsingin aineiston yhdistäminen on nopeaa
+    G = 0.001
+    grid = {}
+    for rp in regpts:
+        grid.setdefault((int(rp[0] / G), int(rp[1] / G)), []).append(rp)
+
+    def candidates(ring):
+        xs = [c[0] for c in ring]
+        ys = [c[1] for c in ring]
+        for gx in range(int(min(xs) / G), int(max(xs) / G) + 1):
+            for gy in range(int(min(ys) / G), int(max(ys) / G) + 1):
+                yield from grid.get((gx, gy), [])
     by_key = {}
     for f in prot:
         p = f["properties"]
@@ -203,7 +228,7 @@ def buildings(bbox):
         ring = max(rings, key=len)
         cx = sum(c[0] for c in ring) / len(ring)
         cy = sum(c[1] for c in ring) / len(ring)
-        r = next((rp for (x, y, rp) in regpts if any(point_in_ring(x, y, rr) for rr in rings)), None)
+        r = next((rp for rr in rings for (x, y, rp) in candidates(rr) if point_in_ring(x, y, rr)), None)
         addr = p.get("osoite") or (r and f"{r.get('katunimi_suomi')} {r.get('osoitenumero') or ''}".strip())
         key = addr or p.get("pys_raknro") or str(f.get("id"))
         if key in by_key:
@@ -233,7 +258,7 @@ def buildings(bbox):
         if r:
             sources["rakennusrekisteri"] = {"name": "Helsingin kaupunki: rakennusrekisteri (rakennukset, pisteet)", "url": "https://kartta.hel.fi/", "license": HKI_LICENSE}
         by_key[key] = {
-            "id": f"bld-{f.get('id')}", "type": "rakennus",
+            "id": "bld-" + slug(key), "type": "rakennus",
             "name": addr or "Suojeltu rakennus", "lat": round6(cy), "lon": round6(cx), "address": addr, "year": year,
             "vtj_prt": r and r.get("c_vtj_prt"), "protection": mark, "tags": tags, "facts": facts,
             "links": [{"label": "Kaupungin karttapalvelu", "url": f"https://kartta.hel.fi/?setlanguage=fi&e={r['i_ekoord']}&n={r['i_nkoord']}&r=2" if r and r.get("i_ekoord") else "https://kartta.hel.fi/"}],
@@ -339,7 +364,7 @@ def attach_photos(pois, photos, max_m=40, per_poi=3):
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--area", default="kaivopuisto-kruununhaka", choices=AREAS)
+    ap.add_argument("--area", default="helsinki", choices=AREAS)
     ap.add_argument("--out", default="data/kohteet.json")
     ap.add_argument("--no-finna", action="store_true")
     ap.add_argument("--buildings-before", type=int, default=1900,

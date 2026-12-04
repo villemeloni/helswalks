@@ -5,7 +5,7 @@ Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopa
 
 * `index.html` – sovellus (aikabudjetti, teemat, kohteiden valinta ja reitin järjestys)
 * `data/kohteet.json` – kohteet avoimista rajapinnoista, lähteineen
-* `tools/build_data.py` – skripti, joka hakee datan (`python3 tools/build_data.py`)
+* `tools/build_data.py` – skripti, joka hakee datan koko Helsingistä (`python3 tools/build_data.py`, pienempi alue: `--area kaivopuisto-kruununhaka`)
 * `.github/workflows/paivita-data.yml` – sama GitHubissa: Actions → "Päivitä kohdedata" → Run workflow
 * `docs/opastekstit.md` – suunnitelma Clauden kirjoittamille opasteksteille
 * `vendor/leaflet` – karttakirjasto Leaflet 1.9.4 (BSD-2-lisenssi)

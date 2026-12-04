@@ -98,7 +98,7 @@ footer a{color:inherit}
     <h1>HelsWalks <span>uudelleen</span></h1>
     <p>Älykäs kävelykierros Helsingin keskustassa. Kokeilukiihdyttämön vuoden 2021 kokeilu tehtynä uudelleen avoimella datalla.</p>
   </div>
-  <span class="tag" id="areaTag">Vaihe 2 · Kaivopuisto–Kruununhaka</span>
+  <span class="tag" id="areaTag">Vaihe 2 · Helsinki</span>
 </header>
 
 <main class="app">
@@ -171,7 +171,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const SPEED=75,DWELL=2;            // m/min (n. 4,5 km/h) ja pysähdys minuutteina
 const BASE={taide:1,museo:1,kirkko:1,rakennus:0.8};  // suojellut rakennukset (ennen 1900) hieman muita vähemmän painoa
-const STARTS=[["Kaivohuone",60.1561,24.9549],["Kauppatori",60.1675,24.9525],["Senaatintori",60.1694,24.9522],["Kruununhaka",60.1725,24.9555],["Esplanadi",60.1676,24.9455]];
+const STARTS=[["Kaivohuone",60.1561,24.9549],["Kauppatori",60.1675,24.9547],["Senaatintori",60.1695,24.9525],["Rautatientori",60.1710,24.9430],["Finlandia-talo",60.1759,24.9327],["Hakaniemen tori",60.1795,24.9513],["Kallion kirkko",60.1843,24.9494]];
 let TAGS=[],P=[],pref={},start={lat:60.1561,lon:24.9549,name:"Kaivohuone"},route=[],guideTexts={},sources={};
 
 const KX=55400,KY=111320;           // metriä asteessa n. 60°N
@@ -374,7 +374,7 @@ Promise.all([fetch("data/kohteet.json").then(r=>r.json()),fetch("data/opasteksti
   $("areaTag").textContent="Vaihe 2 · "+d.area.name;
   const n=k=>P.filter(p=>p.type===k).length;
   $("dataInfo").textContent=`${P.length} kohdetta alueelta ${d.area.name}: ${n("taide")} julkista taideteosta, ${n("museo")} museota, ${n("kirkko")} kirkkoa ja ${n("rakennus")} suojeltua rakennusta. Haettu ${d.generated}.${d.status?.finna==="ok"?"":" Historialliset kuvat haetaan Finnasta reitin kohteille sivua käytettäessä."}`;
-  AREA=d.area;$("startNow").textContent="Lähtöpaikka: "+start.name+".";const b=d.area.bbox;map.fitBounds([[b[1],b[0]],[b[3],b[2]]]);
+  AREA=d.area;$("startNow").textContent="Lähtöpaikka: "+start.name+".";
   renderChips();drawAll();plan()}).catch(e=>{$("dataInfo").textContent="Aineiston lataus epäonnistui. Avaa sivu verkko-osoitteen kautta (ei tiedostona).";console.error(e)});
 }
 </script>
