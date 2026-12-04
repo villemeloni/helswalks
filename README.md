@@ -10,6 +10,7 @@ Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopa
 * `tools/link_wikidata.py` ja `.github/workflows/linkita-wikidata.yml` – yhdistää kohteet Wikidataan (kohteen oma kuva ja Commons-kansio) ja näyttää kattavuustaulukon: Actions → "Yhdistä kohteet Wikidataan" → Run workflow
 * `finna-testi.html` – kuvalähteiden testisivu (Finna ja Wikimedia Commons selaimesta)
 * `docs/opastekstit.md` – suunnitelma Clauden kirjoittamille opasteksteille
+* `docs/ideat.md` – idealista uusista ominaisuuksista (keskusteluista ja käyttäjäpalautteesta)
 * `vendor/leaflet` – karttakirjasto Leaflet 1.9.4 (BSD-2-lisenssi)
 
 ## Lähteet
