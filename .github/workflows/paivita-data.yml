@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       area:
-        description: "Alue (kaivopuisto-kruununhaka tai helsinki)"
-        default: "kaivopuisto-kruununhaka"
+        description: "Alue (helsinki tai kaivopuisto-kruununhaka)"
+        default: "helsinki"
         required: true
 
 permissions:
