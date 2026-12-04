@@ -30,6 +30,8 @@ header{background:var(--blue);color:#fff;padding:22px max(5vw,16px) 20px;display
 header h1{font-size:clamp(30px,4.4vw,48px);font-weight:700}
 header h1 span{color:var(--acc)}
 header p{margin:4px 0 0;max-width:60ch;opacity:.9}
+header a{color:#fff;text-decoration-color:var(--acc);text-underline-offset:3px}
+header a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 header .tag{font-size:13px;border:1px solid #ffffff80;border-radius:999px;padding:4px 12px;white-space:nowrap}
 
 .app{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);padding:clamp(18px,3vw,36px) max(5vw,16px);max-width:1400px;margin:0 auto}
@@ -96,7 +98,7 @@ footer a{color:inherit}
 <header>
   <div>
     <h1>HelsWalks <span>uudelleen</span></h1>
-    <p>Älykäs kävelykierros Helsingin keskustassa. Kokeilukiihdyttämön vuoden 2021 kokeilu tehtynä uudelleen avoimella datalla.</p>
+    <p>Älykäs kävelykierros Helsingissä. <a href="https://kokeilukiihdyttamo.hel.fi/results/25" target="_blank" rel="noopener">Kokeilukiihdyttämön vuoden 2021 kokeilu</a> tehtynä uudelleen avoimella datalla.</p>
   </div>
   <span class="tag" id="areaTag">Vaihe 2 · Helsinki</span>
 </header>
@@ -155,6 +157,7 @@ footer a{color:inherit}
 <footer>
   <p><b>Aineisto.</b> <span id="dataInfo">Ladataan…</span> Kohteiden tekstit ovat lähteistä sellaisinaan, ja jokaisen tiedon alla näkyy sen lähde. Sovellus ei keksi kohteista tietoja.</p>
   <p>Lähteet: <a href="https://palvelukartta.hel.fi/" target="_blank" rel="noopener">Helsingin palvelukartta</a> (julkiset taideteokset, HAM; museot; kirkot), <a href="https://kartta.hel.fi/" target="_blank" rel="noopener">Helsingin karttapalvelun avoin data</a> (asemakaavoissa suojellut rakennukset, rakennusrekisteri), <a href="https://www.finna.fi/" target="_blank" rel="noopener">Finna</a> (vain avoimesti lisensoidut kuvat). Lisenssi CC BY 4.0, ellei kuvan kohdalla toisin mainita. Kartta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMapin tekijät</a>.</p>
+  <p><b>Alkuperäinen kokeilu.</b> Tekoälyavusteinen kävelykierrosopas (HelsWalks), Kokeilukiihdyttämö 2021: <a href="https://kokeilukiihdyttamo.hel.fi/results/25" target="_blank" rel="noopener">kokeilun tulokset</a>.</p>
   <details><summary>Mitä eroa vuoden 2021 prototyyppiin?</summary>
   <table class="stack"><thead><tr><th>Ominaisuus</th><th>2021</th><th>Tämä versio</th></tr></thead><tbody>
   <tr><td>Mieltymykset</td><td>Peukutetaan valmiita kategorioita yksi kerrallaan</td><td>Teemat peukutetaan tai rajataan pois yhdellä napautuksella</td></tr>
