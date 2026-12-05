@@ -18,6 +18,7 @@ from collections import defaultdict
 
 UA = "HelsWalks-data/1.0 (https://github.com/villemeloni/helswalks; avoimen datan kokeilu)"
 SPARQL = "https://query.wikidata.org/sparql"
+WIKI = "https://fi.wikipedia.org/w/api.php"
 TYPES = {"taide": "Taideteokset", "museo": "Museot", "kirkko": "Kirkot", "rakennus": "Rakennukset"}
 # Suurin sallittu etäisyys Wikidatan koordinaatista (m). Museot ja kirkot ovat isoja,
 # ja niiden koordinaatti voi olla eri kohdassa rakennusta.
@@ -32,7 +33,7 @@ def query(bbox):
     minx, miny, maxx, maxy = bbox
     # Vain kohteet, joilla on kuva tai Commons-kansio: muista ei ole kuvien kannalta hyötyä.
     q = f"""
-SELECT ?item ?coord ?img ?cat ?l ?addr WHERE {{
+SELECT ?item ?coord ?img ?cat ?l ?ll ?addr ?wp WHERE {{
   SERVICE wikibase:box {{
     ?item wdt:P625 ?coord .
     bd:serviceParam wikibase:cornerSouthWest "Point({minx} {miny})"^^geo:wktLiteral .
@@ -40,10 +41,11 @@ SELECT ?item ?coord ?img ?cat ?l ?addr WHERE {{
   }}
   OPTIONAL {{ ?item wdt:P18 ?img }}
   OPTIONAL {{ ?item wdt:P373 ?cat }}
-  FILTER(BOUND(?img) || BOUND(?cat))
+  OPTIONAL {{ ?wpa schema:about ?item ; schema:isPartOf <https://fi.wikipedia.org/> ; schema:name ?wp }}
+  FILTER(BOUND(?img) || BOUND(?cat) || BOUND(?wp))
   # kaupunginosat ja muut alueet (asukasluku) eivät ole kohteita, vaikka nimi osuisi
   FILTER NOT EXISTS {{ ?item wdt:P1082 [] }}
-  OPTIONAL {{ ?item rdfs:label ?l . FILTER(LANG(?l) IN ("fi", "sv", "en", "mul")) }}
+  OPTIONAL {{ ?item rdfs:label ?l . FILTER(LANG(?l) IN ("fi", "sv", "en", "mul")) BIND(LANG(?l) AS ?ll) }}
   OPTIONAL {{ ?item wdt:P6375 ?addr }}
 }}"""
     data = urllib.parse.urlencode({"query": q}).encode()
@@ -69,12 +71,15 @@ def items_from(res):
     items = {}
     for b in res["results"]["bindings"]:
         qid = b["item"]["value"].rsplit("/", 1)[-1]
-        it = items.setdefault(qid, {"id": qid, "coords": set(), "labels": set(), "img": None, "cat": None, "addr": set()})
+        it = items.setdefault(qid, {"id": qid, "coords": set(), "labels": set(), "lab": {}, "img": None, "cat": None, "addr": set(), "wp": None})
         pt = parse_point(b.get("coord", {}).get("value"))
         if pt:
             it["coords"].add(pt)
         if "l" in b:
             it["labels"].add(b["l"]["value"])
+            it["lab"][b.get("ll", {}).get("value") or b["l"].get("xml:lang", "")] = b["l"]["value"]
+        if "wp" in b and not it["wp"]:
+            it["wp"] = b["wp"]["value"]
         if "addr" in b:
             it["addr"].add(b["addr"]["value"])
         if "img" in b and not it["img"]:
@@ -105,6 +110,56 @@ def same_addr(a, b):
         return True
     ka, kb = a.rstrip("abcdefghijklmnopqrstuvwxyz"), b.rstrip("abcdefghijklmnopqrstuvwxyz")
     return ka == kb and (ka == a or kb == b)
+
+
+def display_name(it):
+    """Kohteen nimi suomeksi: Wikipedia-artikkelin otsikko (ilman tarkennetta), muuten nimi fi/mul/sv."""
+    if it.get("wp"):
+        return re.sub(r"\s*\(.*?\)\s*$", "", it["wp"])
+    for lang in ("fi", "mul", "sv"):
+        if it["lab"].get(lang):
+            return it["lab"][lang]
+    return None
+
+
+def first_paragraphs(text, limit=900):
+    """Johdannon alku: kokonaisia kappaleita ja lauseita enintään limit merkkiä."""
+    text = re.sub(r"[ \t]+", " ", text or "").strip()
+    out = ""
+    for para in [x.strip() for x in text.split("\n") if x.strip()]:
+        if len(out) + len(para) + 1 <= limit:
+            out = (out + "\n" + para).strip()
+            continue
+        if not out:  # ensimmäinen kappale on liian pitkä: katkaistaan lauseen rajalta
+            for sent in re.split(r"(?<=[.!?])\s+(?=[A-ZÅÄÖ0-9])", para):
+                if len(out) + len(sent) + 1 > limit:
+                    break
+                out = (out + " " + sent).strip()
+        break
+    return out
+
+
+def wiki_intros(titles):
+    """Suomenkielisen Wikipedian artikkelien johdannot (selkoteksti). Palauttaa {otsikko: teksti}."""
+    out, titles = {}, sorted(set(titles))
+    for i in range(0, len(titles), 20):
+        chunk = titles[i:i + 20]
+        q = urllib.parse.urlencode({"action": "query", "format": "json", "formatversion": "2", "prop": "extracts",
+                                    "exintro": "1", "explaintext": "1", "exlimit": "20", "redirects": "1",
+                                    "titles": "|".join(chunk)})
+        req = urllib.request.Request(WIKI + "?" + q, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            d = json.load(r)["query"]
+        back = {}
+        for k in ("normalized", "redirects"):
+            for m in d.get(k, []):
+                back[m["to"]] = back.get(m["from"], m["from"])
+        for pg in d.get("pages", []):
+            t = first_paragraphs(pg.get("extract"))
+            if t:
+                out[back.get(pg["title"], pg["title"])] = t
+        time.sleep(0.5)
+    return out
 
 
 def meters(a, b):
@@ -184,9 +239,12 @@ def main():
             if it not in grid[cell]:
                 grid[cell].append(it)
 
-    stats = {t: {"n": 0, "wd": 0, "img": 0, "cat": 0} for t in TYPES}
+    stats = {t: {"n": 0, "wd": 0, "img": 0, "cat": 0, "wiki": 0} for t in TYPES}
     examples = []
+    old_wiki = {}
     for p in pois:
+        if (p.get("wikidata") or {}).get("wiki"):
+            old_wiki[p["wikidata"].get("wiki", {}).get("title")] = p["wikidata"]["wiki"]["text"]
         p.pop("wikidata", None)
         p["links"] = [l for l in p.get("links", []) if l.get("label") != "Wikidata"]
         st = stats[p["type"]]
@@ -200,6 +258,10 @@ def main():
             wd["image"] = it["img"]
         if it["cat"]:
             wd["commons"] = it["cat"]
+        if display_name(it):
+            wd["label"] = display_name(it)
+        if it["wp"]:
+            wd["wiki"] = {"title": it["wp"]}
         p["wikidata"] = wd
         p["links"].append({"label": "Wikidata", "url": "https://www.wikidata.org/wiki/" + it["id"]})
         st["wd"] += 1
@@ -208,20 +270,36 @@ def main():
         label = sorted(it["labels"], key=len)[0] if it["labels"] else it["id"]
         examples.append((p["type"], p["name"], label, it["id"], round(d), "nimi" if s == 2 else "osoite" if s == 1.5 else "osa nimestä"))
 
+    # Wikipedia-johdannot (lähde näytetään sovelluksessa). Jos haku ei onnistu, aiemmat tekstit säilyvät.
+    titles = [p["wikidata"]["wiki"]["title"] for p in pois if (p.get("wikidata") or {}).get("wiki")]
+    try:
+        intros = wiki_intros(titles) if titles else {}
+    except Exception as e:  # noqa: BLE001
+        log(f"  Wikipedia-haku epäonnistui: {e}")
+        intros = old_wiki
+    for p in pois:
+        w = (p.get("wikidata") or {}).get("wiki")
+        if w:
+            if intros.get(w["title"]):
+                w["text"] = intros[w["title"]]
+                stats[p["type"]]["wiki"] += 1
+            else:
+                p["wikidata"].pop("wiki")
+
     data.setdefault("status", {})["wikidata"] = "ok"
     with open(a.data, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
 
-    tot = {k: sum(s[k] for s in stats.values()) for k in ("n", "wd", "img", "cat")}
+    tot = {k: sum(s[k] for s in stats.values()) for k in ("n", "wd", "img", "cat", "wiki")}
     pct = lambda x, n: f"{x} ({round(100 * x / n) if n else 0} %)"
     lines = ["## Wikidata-yhdistäminen", "",
-             f"Wikidatasta löytyi alueelta {len(items)} kohdetta, joilla on kuva tai Commons-kansio.", "",
-             "| Tyyppi | Kohteita | Yhdistetty Wikidataan | Kuva (P18) | Commons-kansio |",
-             "|---|---|---|---|---|"]
+             f"Wikidatasta löytyi alueelta {len(items)} kohdetta, joilla on kuva, Commons-kansio tai Wikipedia-artikkeli.", "",
+             "| Tyyppi | Kohteita | Yhdistetty Wikidataan | Kuva (P18) | Commons-kansio | Wikipedia-teksti |",
+             "|---|---|---|---|---|---|"]
     for t, name in TYPES.items():
         s = stats[t]
-        lines.append(f"| {name} | {s['n']} | {pct(s['wd'], s['n'])} | {pct(s['img'], s['n'])} | {pct(s['cat'], s['n'])} |")
-    lines.append(f"| **Yhteensä** | {tot['n']} | {pct(tot['wd'], tot['n'])} | {pct(tot['img'], tot['n'])} | {pct(tot['cat'], tot['n'])} |")
+        lines.append(f"| {name} | {s['n']} | {pct(s['wd'], s['n'])} | {pct(s['img'], s['n'])} | {pct(s['cat'], s['n'])} | {pct(s['wiki'], s['n'])} |")
+    lines.append(f"| **Yhteensä** | {tot['n']} | {pct(tot['wd'], tot['n'])} | {pct(tot['img'], tot['n'])} | {pct(tot['cat'], tot['n'])} | {pct(tot['wiki'], tot['n'])} |")
     lines += ["", "### Esimerkkejä yhdistämisistä (tarkista, että osuvat oikein)", "",
               "| Tyyppi | Kohde | Wikidata | Etäisyys | Peruste |", "|---|---|---|---|---|"]
     # osa-nimi- ja osoiteosumat ovat epävarmimpia, joten ne näytetään ensin

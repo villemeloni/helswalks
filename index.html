@@ -182,7 +182,7 @@ footer a{color:inherit}
 <footer>
   <p><b>Palaute.</b> Sovellus on kokeilu, ja palautteesi auttaa kehittämään sitä: <a href="https://forms.gle/47nEwnYXQWiooybc8" target="_blank" rel="noopener">anna palautetta Google-lomakkeella</a>. Palaute on nimetöntä, eikä lomake kerää sähköpostiosoitteita.</p>
   <p><b>Aineisto.</b> <span id="dataInfo">Ladataan…</span> Kohteiden tekstit ovat lähteistä sellaisinaan, ja jokaisen tiedon alla näkyy sen lähde. Sovellus ei keksi kohteista tietoja.</p>
-  <p>Lähteet: <a href="https://palvelukartta.hel.fi/" target="_blank" rel="noopener">Helsingin palvelukartta</a> (julkiset taideteokset, HAM; museot; kirkot; taideteosten kuvat, joita saa <a href="https://www.hel.fi/palvelukarttaws/restpages/" target="_blank" rel="noopener">käyttöehtojen</a> mukaan käyttää vain ei-kaupallisesti), <a href="https://kartta.hel.fi/" target="_blank" rel="noopener">Helsingin karttapalvelun avoin data</a> (asemakaavoissa suojellut rakennukset, rakennusrekisteri), <a href="https://www.finna.fi/" target="_blank" rel="noopener">Finna</a>, <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a> ja <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> (vain avoimesti lisensoidut kuvat; kuvaaja ja lisenssi näkyvät kuvan alla). Lisenssi CC BY 4.0, ellei kuvan kohdalla toisin mainita. Kartta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMapin tekijät</a>. Kävelyreititys <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a> (OSRM, OpenStreetMap-aineisto).</p>
+  <p>Lähteet: <a href="https://palvelukartta.hel.fi/" target="_blank" rel="noopener">Helsingin palvelukartta</a> (julkiset taideteokset, HAM; museot; kirkot; taideteosten kuvat, joita saa <a href="https://www.hel.fi/palvelukarttaws/restpages/" target="_blank" rel="noopener">käyttöehtojen</a> mukaan käyttää vain ei-kaupallisesti), <a href="https://kartta.hel.fi/" target="_blank" rel="noopener">Helsingin karttapalvelun avoin data</a> (asemakaavoissa suojellut rakennukset, rakennusrekisteri), <a href="https://www.finna.fi/" target="_blank" rel="noopener">Finna</a>, <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener">Wikimedia Commons</a> ja <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> (vain avoimesti lisensoidut kuvat; kuvaaja ja lisenssi näkyvät kuvan alla). Kohteiden kuvaukset myös <a href="https://fi.wikipedia.org/" target="_blank" rel="noopener">Wikipediasta</a> (CC BY-SA 4.0, artikkeli linkitetty tekstin alla). Lisenssi CC BY 4.0, ellei kuvan tai tekstin kohdalla toisin mainita. Kartta © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMapin tekijät</a>. Kävelyreititys <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noopener">FOSSGIS</a> (OSRM, OpenStreetMap-aineisto).</p>
   <p><b>Alkuperäinen kokeilu.</b> Tekoälyavusteinen kävelykierrosopas (HelsWalks), Kokeilukiihdyttämö 2021: <a href="https://kokeilukiihdyttamo.hel.fi/results/25" target="_blank" rel="noopener">kokeilun tulokset</a>.</p>
   <details><summary>Mitä eroa vuoden 2021 prototyyppiin?</summary>
   <table class="stack"><thead><tr><th>Ominaisuus</th><th>2021</th><th>Tämä versio</th></tr></thead><tbody>
@@ -365,7 +365,10 @@ const ll=p=>p.lat.toFixed(5)+","+p.lon.toFixed(5);
 const gmTo=p=>"https://www.google.com/maps/dir/?api=1&travelmode=walking&destination="+encodeURIComponent(ll(p));
 function gmAll(){const w=route.slice(0,9);return "https://www.google.com/maps/dir/?api=1&travelmode=walking&origin="+encodeURIComponent(ll(start))+"&destination="+encodeURIComponent(ll(route.length>9?route[9]:start))+(w.length?"&waypoints="+encodeURIComponent(w.map(ll).join("|")):"")}
 function srcLine(p,key){const s=p.sources?.[key];if(!s)return"";return `<span class="src">Lähde: ${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`:esc(s.name)}${s.license?" · "+esc(s.license):""}</span>`}
-function factHtml(p,f){const long=f.text.length>320;
+function factHtml(p,f){
+  // asemakaavan suojelumääräys on pitkä virkateksti: näytetään tiivistelmä ja määräys avattavana
+  if(f.source==="asemakaava"&&p.protection)return `<div class="fact"><details><summary>Suojeltu asemakaavalla (${esc(p.protection)}) · lue suojelumääräys</summary>${esc(f.text)}</details>${srcLine(p,f.source)}</div>`;
+  const long=f.text.length>320;
   const body=long?`<details><summary>${esc(f.text.slice(0,200).replace(/\s+\S*$/,""))}… Lue lisää</summary>${esc(f.text)}</details>`:esc(f.text);
   return `<div class="fact">${body}${srcLine(p,f.source)}</div>`}
 // Kohteen omat kuvat (palvelukartta, avoin lisenssi) ensin, sitten haetut Finna- ja Commons-kuvat.
@@ -431,7 +434,7 @@ const finnaGeoUrl=(p,geo)=>{const dx=0.0009,dy=0.00045;  // n. 50 m kohteen ymp�
 // nimihakua, koska ne tuottaisivat vääriä osumia.
 function nameTerm(p){
   const n=String(p.name).split(" / ")[0].replace(/["”]/g,"").trim();
-  if(p.type==="rakennus")return /\d/.test(n)?n:null;
+  if(p.type==="rakennus"){const a=String(p.address||p.name).split(",")[0].trim();return /\d/.test(a)?a:null}
   if(p.type==="kirkko"||p.type==="museo"||n.length>=12)return wordStems(n).length?n:null;
   return null}
 // Asiasanahaku sallii myös taideteosten nimet (vähintään 8 merkkiä), koska asiasana on tarkka.
@@ -586,7 +589,8 @@ function navTarget(){if(!nav)return null;
   if(nav.i===route.length)return {name:"Paluu lähtöpaikkaan ("+start.name+")",lat:start.lat,lon:start.lon,home:true};
   return null}
 function stopSpeech(i){const p=route[i];
-  const body=(guideTexts[p.id]?.text)||p.facts.map(f=>f.text).join(" ");
+  const facts=p.facts.filter(f=>f.source!=="asemakaava");
+  const body=(guideTexts[p.id]?.text)||(facts.length?facts:p.facts).map(f=>f.text).join(" ");
   const next=i+1<route.length?` Seuraava kohde on ${route[i+1].name}, noin ${distTxt(crow(p,route[i+1])*DETOUR)} päässä.`:" Tämä oli kierroksen viimeinen kohde. Seuraavaksi palataan lähtöpaikkaan.";
   return `Kohde ${i+1}: ${p.name}. ${trimText(body,900)}${next}`}
 async function keepAwake(){try{if("wakeLock" in navigator&&nav)nav.wake=await navigator.wakeLock.request("screen")}catch(e){console.warn("wakeLock",e)}}
@@ -639,7 +643,7 @@ function stopSpeak(){if("speechSynthesis" in window)speechSynthesis.cancel();$("
 $("speakBtn").addEventListener("click",()=>{
   if(speechSynthesis.speaking){stopSpeak();return}
   const voice=speechSynthesis.getVoices().find(v=>v.lang.startsWith("fi"));
-  const parts=route.map((p,i)=>`${i+1}. ${p.name}. ${(guideTexts[p.id]?.text)||p.facts.map(f=>f.text).join(" ").slice(0,1200)}`);
+  const parts=route.map((p,i)=>`${i+1}. ${p.name}. ${(guideTexts[p.id]?.text)||p.facts.filter(f=>f.source!=="asemakaava").map(f=>f.text).join(" ").slice(0,1200)}`);
   parts.forEach((t,i)=>{const u=new SpeechSynthesisUtterance(t);u.lang="fi-FI";if(voice)u.voice=voice;if(i===parts.length-1)u.onend=()=>$("speakBtn").textContent="▶ Kuuntele";speechSynthesis.speak(u)});
   $("speakBtn").textContent="■ Lopeta"});
 
@@ -647,7 +651,7 @@ $("speakBtn").addEventListener("click",()=>{
 // Kotinäytölle lisätyssä sovelluksessa ei ole päivityspainiketta, ja selain voi näyttää vanhaa versiota
 // välimuistista. Siksi sovellus vertaa omaa versiotaan palvelimella olevaan (käynnistyessä, palatessa
 // sovellukseen ja käsin) ja tarjoaa päivitystä. Versio nostetaan jokaisen muutoksen yhteydessä.
-const APP_VERSION="2026-12-05a";
+const APP_VERSION="2026-12-05b";
 $("appVer").textContent=APP_VERSION;
 let updLast=0;
 async function checkUpdate(manual){
@@ -665,11 +669,21 @@ $("updCheck").addEventListener("click",e=>{e.preventDefault();checkUpdate(true)}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate(false)});
 setTimeout(()=>checkUpdate(false),3000);
 
+// Wikidata-yhdistämisen (tools/link_wikidata.py) tiedot kohteelle:
+//  * rakennuksen nimi otsikoksi (osoite näkyy otsikon alla), jos nimi ei ole pelkkä osoite
+//  * Wikipedia-artikkelin johdanto tiedoksi lähteineen: rakennuksilla ensimmäisenä, muilla lähdetekstien jälkeen
+function enrich(p){const w=p.wikidata;if(!w)return;
+  if(p.type==="rakennus"&&w.label&&!/\d/.test(w.label)){p.address=p.address||p.name;p.name=w.label}
+  if(w.wiki?.text){
+    const f={text:w.wiki.text,source:"wikipedia"};
+    p.sources={...p.sources,wikipedia:{name:"Wikipedia: "+w.wiki.title,url:"https://fi.wikipedia.org/wiki/"+encodeURIComponent(w.wiki.title.replace(/ /g,"_")),license:"CC BY-SA 4.0"}};
+    if(p.type==="rakennus")p.facts.unshift(f);else p.facts.push(f)}}
+
 // ---- Datan lataus
 upd();
 // no-cache: selain tarkistaa palvelimelta, onko data muuttunut (muuttumaton data ei lataudu uudelleen)
 Promise.all([fetch("data/kohteet.json",{cache:"no-cache"}).then(r=>r.json()),fetch("data/opastekstit.json").then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([d,g])=>{
-  P=d.pois;TAGS=d.tags.filter(t=>P.some(p=>p.tags.includes(t)));TAGS.forEach(t=>pref[t]=0);guideTexts=g.texts||{};
+  P=d.pois;P.forEach(enrich);TAGS=d.tags.filter(t=>P.some(p=>p.tags.includes(t)));TAGS.forEach(t=>pref[t]=0);guideTexts=g.texts||{};
   $("areaTag").textContent="Vaihe 2 · "+d.area.name;
   const n=k=>P.filter(p=>p.type===k).length;
   $("dataInfo").textContent=`${P.length} kohdetta alueelta ${d.area.name}: ${n("taide")} julkista taideteosta, ${n("museo")} museota, ${n("kirkko")} kirkkoa ja ${n("rakennus")} suojeltua rakennusta. Haettu ${d.generated}.${d.status?.finna==="ok"?"":" Historialliset kuvat haetaan Finnasta reitin kohteille sivua käytettäessä."}`;
