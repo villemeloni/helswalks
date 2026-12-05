@@ -3,7 +3,7 @@
 Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopas
 (HelsWalks)" https://kokeilukiihdyttamo.hel.fi/results/25 uusi versio mobiiliverkkosovelluksena.
 
-* `index.html` – sovellus (aikabudjetti, teemat, kohteiden valinta ja reitin järjestys)
+* `index.html` – sovellus (aikabudjetti, teemat, kohteiden valinta ja reitin järjestys). Nosta `APP_VERSION` jokaisen muutoksen yhteydessä, jotta käyttäjät saavat päivitysilmoituksen.
 * `data/kohteet.json` – kohteet avoimista rajapinnoista, lähteineen
 * `tools/build_data.py` – skripti, joka hakee datan koko Helsingistä (`python3 tools/build_data.py`, pienempi alue: `--area kaivopuisto-kruununhaka`)
 * `.github/workflows/paivita-data.yml` – sama GitHubissa: Actions → "Päivitä kohdedata" → Run workflow
