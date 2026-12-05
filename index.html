@@ -126,11 +126,8 @@ footer a{color:inherit}
 <div class="ctrl">
   <section class="panel">
     <h2>🎲 Yllätä minut</h2>
-    <div class="note">Sovellus arpoo 30 minuutin kierroksen. Jokainen painallus antaa uuden.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="primary" id="surpriseFar">Vie minut jonnekin päin Helsinkiä</button>
-      <button id="surpriseHere">Yllätä minut nykyisestä lähtöpaikasta</button>
-    </div>
+    <div class="note">Sovellus arpoo 30 minuutin kierroksen jonnekin päin Helsinkiä. Jokainen painallus antaa uuden. Voit myös suunnitella oman kierroksen alla.</div>
+    <button class="primary" id="surpriseFar">Vie minut jonnekin päin Helsinkiä</button>
     <div class="note" id="surpriseNote" aria-live="polite"></div>
   </section>
   <section class="panel">
@@ -242,7 +239,7 @@ function plan(keepJitter){
   const budget=+$("min").value,reach=budget*SPEED/2;
   let r=[start,start],pool=P.filter(p=>score(p)>0.5&&dist(start,p)<reach);
   for(;;){let best=null;const L=len(r);
-    for(const p of pool){if(r.includes(p))continue;
+    for(const p of pool){if(r.includes(p)||r.some(q=>q.name===p.name))continue;  // sama paikka kahdesti (esim. museo ja sen rakennus)
       for(let i=0;i<r.length-1;i++){const add=dist(r[i],p)+dist(p,r[i+1])-dist(r[i],r[i+1]);
         const mins=(L+add)/SPEED+(r.length-1)*DWELL;
         if(mins>budget)continue;
@@ -690,7 +687,7 @@ const timeClass=()=>{const m=+$("min").value;return m<=30?["enintaan-30-min","en
 // Kotinäytölle lisätyssä sovelluksessa ei ole päivityspainiketta, ja selain voi näyttää vanhaa versiota
 // välimuistista. Siksi sovellus vertaa omaa versiotaan palvelimella olevaan (käynnistyessä, palatessa
 // sovellukseen ja käsin) ja tarjoaa päivitystä. Versio nostetaan jokaisen muutoksen yhteydessä.
-const APP_VERSION="2026-12-06b";
+const APP_VERSION="2026-12-06c";
 $("appVer").textContent=APP_VERSION;
 let updLast=0;
 async function checkUpdate(manual){
@@ -711,7 +708,10 @@ setTimeout(()=>checkUpdate(false),3000);
 // Wikidata-yhdistämisen (tools/link_wikidata.py) tiedot kohteelle:
 //  * rakennuksen nimi otsikoksi (osoite näkyy otsikon alla), jos nimi ei ole pelkkä osoite
 //  * Wikipedia-artikkelin johdanto tiedoksi lähteineen: rakennuksilla ensimmäisenä, muilla lähdetekstien jälkeen
-function enrich(p){const w=p.wikidata;if(!w)return;
+function enrich(p){
+  // rakennusrekisterissä osoitenumero 0 = ei numeroa (esim. puistojen rakennukset): "Kaivopuisto 0" -> "Kaivopuisto, suojeltu rakennus"
+  if(p.type==="rakennus"&&/ 0$/.test(p.name)){p.address=p.name.replace(/ 0$/,"");p.name=p.address+", suojeltu rakennus"}
+  const w=p.wikidata;if(!w)return;
   if(p.type==="rakennus"&&w.label&&!/\d/.test(w.label)){p.address=p.address||p.name;p.name=w.label}
   if(w.wiki?.text){
     const f={text:w.wiki.text,source:"wikipedia"};
@@ -732,23 +732,21 @@ function anchors(){
     if(!cells.has(k))cells.set(k,[]);cells.get(k).push(a)}
   return anchorCells=[...cells.values()]}
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-function surprise(far){
+function surprise(){
   if(nav)return;
   $("min").value=30;upd();
   let tries=0;
   do{
-    if(far){const a=pick(pick(anchors()));
-      start={name:a.address||a.name,lat:a.lat,lon:a.lon};
-      $("startNow").textContent="Lähtöpaikka: "+start.name+" (arvottu).";$("geoNote").textContent=""}
+    const a=pick(pick(anchors()));
+    start={name:a.address||a.name,lat:a.lat,lon:a.lon};
+    $("startNow").textContent="Lähtöpaikka: "+start.name+" (arvottu).";$("geoNote").textContent="";
     jitter=newJitter();plan(true)
-  }while(far&&route.length<4&&++tries<10);
+  }while(route.length<4&&++tries<10);
   map.fitBounds(L.latLngBounds([start,...route].map(p=>[p.lat,p.lon])).pad(0.15));
-  $("surpriseNote").innerHTML=far?`Arvottu lähtöpaikka: <b>${esc(start.name)}</b>. <a href="https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=${start.lat.toFixed(5)},${start.lon.toFixed(5)}" target="_blank" rel="noopener">Reitti lähtöpaikkaan joukkoliikenteellä ↗</a>`:
-    "Arvottu kierros lähtöpaikasta "+esc(start.name)+".";
+  $("surpriseNote").innerHTML=`Arvottu lähtöpaikka: <b>${esc(start.name)}</b>. <a href="https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=${start.lat.toFixed(5)},${start.lon.toFixed(5)}" target="_blank" rel="noopener">Reitti lähtöpaikkaan joukkoliikenteellä ↗</a>`;
   if(matchMedia("(max-width:860px)").matches)document.querySelector(".mapwrap").scrollIntoView({behavior:"smooth",block:"start"});
-  track(far?"yllata-jonnekin":"yllata-tasta",far?"Yllätä minut: jonnekin päin Helsinkiä":"Yllätä minut: nykyisestä lähtöpaikasta")}
-$("surpriseFar").addEventListener("click",()=>surprise(true));
-$("surpriseHere").addEventListener("click",()=>surprise(false));
+  track("yllata-jonnekin","Yllätä minut: jonnekin päin Helsinkiä")}
+$("surpriseFar").addEventListener("click",surprise);
 
 // ---- Kierroksen jakaminen linkkinä
 // Linkissä ovat lähtöpaikka, aika ja kohteiden tunnisteet järjestyksessä. Linkin avaaja saa saman kierroksen;
