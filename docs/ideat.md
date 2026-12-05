@@ -26,6 +26,7 @@ Uusin ensin kunkin otsikon alla. Kun idea toteutetaan, merkitään tila ja PR.
 | Idea | Mistä | Tila | Huomioita |
 |---|---|---|---|
 | PWA: asennettavuus kotinäytölle, kuvake, toiminta heikossa verkossa | Alkuperäinen tavoite | idea | manifest, kuvake, service worker. |
-| "Aloita kävely" -painike myös kartan alle; versionumero alatunnisteeseen | Keskustelu | idea | Auttaa näkemään, onko puhelimessa jo uusin versio. |
+| Päivitysilmoitus ja versionumero: sovellus huomaa uuden version ja tarjoaa "Päivitä nyt" -painiketta, alatunnisteessa versio ja "Tarkista päivitys" | Ville 5.12.2026 (kotinäytön sovellus ei päivittynyt) | tehty | Versio (`APP_VERSION` index.html:ssä) nostetaan jokaisen muutoksen yhteydessä. |
+| "Aloita kävely" -painike myös kartan alle | Keskustelu | idea | |
 | Reititys HSL:n Digitransitilla | Keskustelu | idea | Ilmainen, mutta vaatii rekisteröitymisen ja avaimen. Nykyinen FOSSGIS toimii. |
 | Pyyntö Finnalle palvelinpuolen pääsystä (datan haku GitHubissa) | Keskustelu | idea | Nyt Finna-haku toimii vain selaimessa. |

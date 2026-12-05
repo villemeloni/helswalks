@@ -90,6 +90,9 @@ input[type=range]{width:100%;accent-color:var(--blue);height:32px}
 
 #navbar{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--ink);color:var(--bg);padding:12px max(4vw,14px) calc(12px + env(safe-area-inset-bottom));display:grid;gap:6px;box-shadow:0 -4px 18px #0005}
 #navbar[hidden]{display:none}
+#updBar{position:fixed;left:0;right:0;top:0;z-index:1100;background:var(--acc);color:#14213a;padding:calc(10px + env(safe-area-inset-top)) max(4vw,14px) 10px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-weight:600;box-shadow:0 4px 18px #0004}
+#updBar[hidden]{display:none}
+#updBar button{background:#14213a;color:#fff;border-color:#14213a}
 #navbar .nx{font-size:13px;opacity:.85}
 #navbar h3{font-size:19px}
 #navbar .d{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -190,7 +193,10 @@ footer a{color:inherit}
   <tr><td>Lähtöpaikka</td><td>Oma sijainti</td><td>Oma sijainti, osoitehaku (palvelukartta), kartta tai valmis paikka</td></tr>
   <tr><td>Data</td><td>Palvelukartta, rakennustiedot, Finna, Kyppi</td><td>Palvelukartta, kaupungin rakennusaineistot ja Finna, tallennettu valmiiksi tiedostoon</td></tr>
   </tbody></table></details>
+  <p class="small">Versio <span id="appVer"></span> · <a href="#" id="updCheck">Tarkista päivitys</a> <span id="updMsg" aria-live="polite"></span></p>
 </footer>
+
+<div id="updBar" hidden role="status"><span>Sovelluksesta on uusi versio.</span><button id="updNow">Päivitä nyt</button></div>
 
 <script>
 {
@@ -637,9 +643,32 @@ $("speakBtn").addEventListener("click",()=>{
   parts.forEach((t,i)=>{const u=new SpeechSynthesisUtterance(t);u.lang="fi-FI";if(voice)u.voice=voice;if(i===parts.length-1)u.onend=()=>$("speakBtn").textContent="▶ Kuuntele";speechSynthesis.speak(u)});
   $("speakBtn").textContent="■ Lopeta"});
 
+// ---- Päivitykset
+// Kotinäytölle lisätyssä sovelluksessa ei ole päivityspainiketta, ja selain voi näyttää vanhaa versiota
+// välimuistista. Siksi sovellus vertaa omaa versiotaan palvelimella olevaan (käynnistyessä, palatessa
+// sovellukseen ja käsin) ja tarjoaa päivitystä. Versio nostetaan jokaisen muutoksen yhteydessä.
+const APP_VERSION="2026-12-05a";
+$("appVer").textContent=APP_VERSION;
+let updLast=0;
+async function checkUpdate(manual){
+  if(!manual&&Date.now()-updLast<5*60e3)return;updLast=Date.now();
+  if(manual)$("updMsg").textContent="Tarkistetaan…";
+  try{
+    const r=await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"});
+    const v=((await r.text()).match(/APP_VERSION="([^"]+)"/)||[])[1];
+    if(v&&v!==APP_VERSION){$("updBar").hidden=false;$("updNow").dataset.v=v;if(manual)$("updMsg").textContent="Uusi versio "+v+" saatavilla."}
+    else if(manual)$("updMsg").textContent="Sinulla on uusin versio."
+  }catch(e){if(manual)$("updMsg").textContent="Tarkistus ei onnistunut. Onko verkkoyhteys päällä?"}}
+// uusi osoite (?v=…) ohittaa selaimen välimuistin
+$("updNow").addEventListener("click",()=>location.replace(location.pathname+"?v="+encodeURIComponent($("updNow").dataset.v||Date.now())));
+$("updCheck").addEventListener("click",e=>{e.preventDefault();checkUpdate(true)});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate(false)});
+setTimeout(()=>checkUpdate(false),3000);
+
 // ---- Datan lataus
 upd();
-Promise.all([fetch("data/kohteet.json").then(r=>r.json()),fetch("data/opastekstit.json").then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([d,g])=>{
+// no-cache: selain tarkistaa palvelimelta, onko data muuttunut (muuttumaton data ei lataudu uudelleen)
+Promise.all([fetch("data/kohteet.json",{cache:"no-cache"}).then(r=>r.json()),fetch("data/opastekstit.json").then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([d,g])=>{
   P=d.pois;TAGS=d.tags.filter(t=>P.some(p=>p.tags.includes(t)));TAGS.forEach(t=>pref[t]=0);guideTexts=g.texts||{};
   $("areaTag").textContent="Vaihe 2 · "+d.area.name;
   const n=k=>P.filter(p=>p.type===k).length;
