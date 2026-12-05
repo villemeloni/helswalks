@@ -29,6 +29,10 @@ Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopa
 | Taustakartta | OpenStreetMap | ODbL |
 | Kävelyreititys (sovelluksessa) | FOSSGIS OSRM `routing.openstreetmap.de/routed-foot` (trip). Selaimesta tulevat haut rajoitettu n. yhteen 10 sekunnissa. Vaihdettavissa `ROUTER`-oliossa (`index.html`). | ODbL (OSM) |
 
+## Alkuperä
+
+Sovellus on uusi toteutus Helsingin Kokeilukiihdyttämön vuoden 2021 kokeilusta "Tekoälyavusteinen kävelykierrosopas (HelsWalks)" ([kokeilun tulokset](https://kokeilukiihdyttamo.hel.fi/results/25)). Alkuperäisen idean keksijä on **Saska Lohi**. Kokeilukiihdyttämön periaatteen mukaan kokeilujen tuotokset ovat kaupungin ja muiden vapaasti hyödynnettävissä. Tämä toteutus on kirjoitettu alusta uudelleen, ja alkuperäisen demon logiikka ja ilme toimivat sen pohjana.
+
 ## Lisenssit
 
 **Koodi** (sovellus, työkalut ja GitHub-toiminnot) on avointa lähdekoodia [MIT-lisenssillä](LICENSE), © 2026 Ville Meloni. Sitä saa käyttää, muuttaa ja jakaa vapaasti, kunhan tekijänoikeus- ja lisenssimerkintä säilyy.
