@@ -11,6 +11,13 @@ Uusin ensin kunkin otsikon alla. Kun idea toteutetaan, merkitään tila ja PR.
 | "Lue lisää kirjastosta": kohteen aiheesta kertovat kirjat Helmet-kirjastoista, linkki saatavuuteen ja varaukseen | Ville 4.12.2026 ([HRI: Helmet-kirjastojen aineistoluettelot](https://hri.fi/data/fi/dataset/helmet-kirjastojen-aineistoluettelot)) | idea | Todennäköisesti helpoin Finnan asiasanahaulla (Helmet on Finnassa). Tarkistetaan ensin aineiston sisältö. |
 | Clauden kirjoittamat opastekstit (vaihe 5) | Alkuperäinen tavoite | sovittu | Paikka valmiina: `data/opastekstit.json`, ohje `docs/opastekstit.md`. Vain lähteiden faktat, ihminen tarkistaa. |
 
+## Reitit ja teemat
+
+| Idea | Mistä | Tila | Huomioita |
+|---|---|---|---|
+| "Yllätä minut": yksi painike, joka arpoo kierroksen ilman teemavalintoja | 2021 kokeilun alkuperäinen tavoite (jäi toteuttamatta), Ville 5.12.2026 | idea | Pidetään yksinkertaisena: käyttäjä antaa vain ajan, teemat ja kohteet arvotaan. Todennäköisesti helppo, koska reittilogiikka on jo valmiina. |
+| Teemakävelyt: valmiit tai ajankohtaiset teemareitit, esim. Taiteiden yönä taidekohteesta toiseen | 2021 kokeilun jatkosuositukset ([Kokeilukiihdyttämö](https://kokeilukiihdyttamo.hel.fi/results/25)), Ville 5.12.2026 | idea | Voisi toteuttaa uutena teemana nykyisten rinnalle. Raportissa mainittiin myös museokorttikierrokset ja tunnettujen henkilöiden kävelyreitit. |
+
 ## Kuvat
 
 | Idea | Mistä | Tila | Huomioita |
