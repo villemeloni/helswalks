@@ -220,7 +220,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const SPEED=75,DWELL=2;            // m/min (n. 4,5 km/h) ja pysähdys minuutteina
 const BASE={taide:1,museo:1,kirkko:1,rakennus:0.8};  // suojellut rakennukset (ennen 1900) hieman muita vähemmän painoa
 const STARTS=[["Kaivohuone",60.1561,24.9549],["Kauppatori",60.1675,24.9547],["Senaatintori",60.1695,24.9525],["Rautatientori",60.1710,24.9430],["Finlandia-talo",60.1759,24.9327],["Hakaniemen tori",60.1795,24.9513],["Kallion kirkko",60.1843,24.9494]];
-let nav=null,TAGS=[],P=[],pref={},start={lat:60.1561,lon:24.9549,name:"Kaivohuone"},route=[],guideTexts={},sources={};
+let nav=null,TAGS=[],P=[],pref={},start={lat:60.1561,lon:24.9549,name:"Kaivohuone",kind:"oletus"},route=[],guideTexts={},sources={};
 
 const KX=55400,KY=111320;           // metriä asteessa n. 60°N
 let DETOUR=1.25;  // kiertokerroin: kävelymatka katuja pitkin / linnuntie; tarkentuu jokaisesta reitityksestä
@@ -254,7 +254,7 @@ function plan(keepJitter){
       if(d2<d1-0.5){r=r.slice(0,i).concat(r.slice(i,k+1).reverse(),r.slice(k+1));imp=true}}}
   route=r.slice(1,-1);stopSpeak();
   walked={geom:null,legs:null,meters:len(r),routed:false};
-  summary();drawMap();renderStops();routeSoon()}
+  summary();drawMap();renderStops();routeSoon();planLogSoon()}
 function summary(){
   const m=walked.meters,walk=Math.round(m/SPEED);
   $("sum").innerHTML=[[route.length,"kohdetta"],[(m/1000).toFixed(1).replace(".",",")+" km",walked.routed?"kävelymatka":"arvioitu matka"],[walk+" min","kävelyä"],[route.length*DWELL+" min","pysähdyksiä"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("");
@@ -329,7 +329,7 @@ function drawMap(){
   route.forEach((p,i)=>L.marker([p.lat,p.lon],{icon:L.divIcon({className:"",html:`<div class="num${nav&&i<nav.i?" done":""}${nav&&i===nav.i?" next":""}">${i+1}</div>`,iconSize:[30,30],iconAnchor:[15,15]}),title:p.name})
     .on("click",()=>document.getElementById("stop-"+i)?.scrollIntoView({behavior:"smooth",block:"center"})).addTo(routeLayer));
   L.marker([start.lat,start.lon],{icon:L.divIcon({className:"",html:'<div class="startpin"></div>',iconSize:[22,22],iconAnchor:[11,11]}),title:"Lähtö"}).bindTooltip("Lähtö",{permanent:true,direction:"top",offset:[0,-10]}).addTo(routeLayer)}
-map.on("click",e=>!nav&&setStart({name:"kartalta valitsemasi paikka",lat:e.latlng.lat,lon:e.latlng.lng},false));
+map.on("click",e=>!nav&&setStart({name:"kartalta valitsemasi paikka",lat:e.latlng.lat,lon:e.latlng.lng,kind:"kartalta"},false));
 
 // ---- Lähtöpaikka: oma sijainti, osoitehaku, kartta tai valmis paikka
 let AREA=null,me=null,meMarker=null,meCircle=null,watchId=null;
@@ -352,7 +352,7 @@ $("hereBtn").addEventListener("click",()=>{
   $("geoNote").textContent="Haetaan sijaintiasi…";$("hereBtn").disabled=true;
   navigator.geolocation.getCurrentPosition(pos=>{
     $("hereBtn").disabled=false;showMe(pos);
-    setStart({name:"oma sijaintisi",lat:pos.coords.latitude,lon:pos.coords.longitude});
+    setStart({name:"oma sijaintisi",lat:pos.coords.latitude,lon:pos.coords.longitude,kind:"oma-sijainti"});
     if(watchId===null)watchId=navigator.geolocation.watchPosition(showMe,()=>{},{enableHighAccuracy:true,maximumAge:5000});
   },err=>{$("hereBtn").disabled=false;$("geoNote").textContent=GEO_ERR[err.code]||"Sijaintia ei saatu."},{enableHighAccuracy:true,timeout:15000,maximumAge:10000})});
 
@@ -380,7 +380,7 @@ $("addrForm").addEventListener("submit",async e=>{e.preventDefault();
   try{const r=await geocode(q);
     if(!r.length){$("addrResults").innerHTML='<div class="note">Ei osumia Helsingistä. Tarkista kirjoitusasu.</div>';return}
     $("addrResults").innerHTML=r.map((x,i)=>`<button type="button" data-a="${i}">${esc(x.name)} <span class="small">· ${x.kind}</span></button>`).join("");
-    $("addrResults").onclick=ev=>{const b=ev.target.closest("[data-a]");if(!b)return;const x=r[b.dataset.a];$("addrResults").innerHTML="";$("addr").value=x.name;setStart({name:x.name,lat:x.lat,lon:x.lon})};
+    $("addrResults").onclick=ev=>{const b=ev.target.closest("[data-a]");if(!b)return;const x=r[b.dataset.a];$("addrResults").innerHTML="";$("addr").value=x.name;setStart({name:x.name,lat:x.lat,lon:x.lon,kind:"osoitehaku"})};
   }catch(err){console.error(err);$("addrResults").innerHTML='<div class="note">Osoitehaku ei juuri nyt toimi. Napauta karttaa tai valitse valmis paikka.</div>'}});
 
 // ---- Kohdelista
@@ -588,7 +588,7 @@ function renderChips(){
   $("chips").innerHTML=TAGS.map(t=>`<button class="chip" data-t="${esc(t)}" data-v="${pref[t]}" aria-pressed="${pref[t]!==0}">${pref[t]===1?"👍 ":pref[t]===-1?"✕ ":""}${esc(t)}</button>`).join("")}
 $("chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;pref[t]=pref[t]===0?1:pref[t]===1?-1:0;renderChips();plan()});
 $("starts").innerHTML=STARTS.map(([n],i)=>`<button class="chip" data-i="${i}">${n}</button>`).join("");
-$("starts").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(!b)return;const s=STARTS[b.dataset.i];setStart({name:s[0],lat:s[1],lon:s[2]})});
+$("starts").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(!b)return;const s=STARTS[b.dataset.i];setStart({name:s[0],lat:s[1],lon:s[2],kind:"valmis",preset:s[0]})});
 const upd=()=>{const v=+$("min").value;$("minOut").textContent=v;$("distOut").textContent=`Kävelyvauhdilla 4,5 km/h noin ${(v*SPEED/1000).toFixed(1).replace(".",",")} km, josta osa kuluu pysähdyksiin.`};
 let tm;$("min").addEventListener("input",()=>{upd();clearTimeout(tm);tm=setTimeout(plan,150)});
 
@@ -622,7 +622,7 @@ function startNav(){
   if(!route.length)return;
   if(!walked.routed&&!walked.failed){$("walkNote").textContent="Odota hetki, kävelyreittiä haetaan vielä.";return}
   if(!("geolocation" in navigator)||!window.isSecureContext){$("walkNote").textContent="Navigointi tarvitsee sijainnin, joka toimii vain https-osoitteessa ja sijaintia tukevassa selaimessa.";return}
-  {const [slug,label]=timeClass();track("kavely-aloitettu-"+slug,"Kävely aloitettu, aika "+label)}
+  logPlan();{const [slug,label]=timeClass();track("kavely-aloitettu-"+slug,"Kävely aloitettu, aika "+label)}
   $("walkNote").textContent="";
   nav={i:0,last:-1,wake:null,timer:setInterval(()=>nav&&updateNav(),3000)};  // tarkistus myös paikallaan seistessä
   if(watchId===null)watchId=navigator.geolocation.watchPosition(showMe,err=>{if(nav)$("navInfo").textContent=GEO_ERR[err.code]||"Sijaintia ei saatu."},{enableHighAccuracy:true,maximumAge:5000});
@@ -684,11 +684,32 @@ statsLabel();
 document.addEventListener("click",e=>{if(e.target.closest('a[href^="https://forms.gle/"]'))track("palaute-avattu","Palautelomake avattu")});
 const timeClass=()=>{const m=+$("min").value;return m<=30?["enintaan-30-min","enintään 30 min"]:m<=60?["31-60-min","31–60 min"]:["yli-60-min","yli 60 min"]};
 
+// Suunnitellut kierrokset tilastoihin: kirjataan vasta, kun valinnat ovat olleet muuttumatta 5 s
+// (tai heti kävelyn aloituksessa tai jaossa), ja sama kierros vain kerran. Sivun avauksen oletuskierrosta
+// ei kirjata, ellei käyttäjä ole muuttanut mitään. Sijaintia tai osoitetta ei kirjata, vain lähtöpaikan tyyppi.
+let planTimer=null,planLogged="";
+const gslug=t=>String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+function planLogSoon(){clearTimeout(planTimer);planTimer=setTimeout(logPlan,5000)}
+function logPlan(){clearTimeout(planTimer);
+  const key=start.lat+","+start.lon+":"+route.map(p=>p.id).join(",");
+  if(!route.length||key===planLogged||shared)return;
+  const themed=Object.values(pref).some(v=>v!==0),timeSet=+$("min").value!==30;
+  if(start.kind==="oletus"&&!themed&&!timeSet)return;
+  planLogged=key;
+  const [ts,tl]=timeClass(),n=route.length,[ns,nl]=n<=4?["1-4","1–4"]:n<=8?["5-8","5–8"]:["yli-8","yli 8"];
+  const kinds={oletus:"oletuspaikka (Kaivohuone)","oma-sijainti":"oma sijainti",osoitehaku:"osoitehaku",kartalta:"kartalta",arvottu:"arvottu (Yllätä minut)",jaettu:"jaettu"};
+  track("kierros-suunniteltu","Kierros suunniteltu");
+  track("kierros-aika-"+ts,"Kierroksen aika: "+tl);
+  track("kierros-kohteita-"+ns,"Kierroksen kohteita: "+nl);
+  if(start.kind==="valmis")track("kierros-lahto-valmis-"+gslug(start.preset),"Lähtöpaikka: valmis paikka, "+start.preset);
+  else track("kierros-lahto-"+start.kind,"Lähtöpaikka: "+(kinds[start.kind]||start.kind));
+  for(const [t,v] of Object.entries(pref))if(v)track("teema-"+gslug(t)+(v>0?"-tykkaa":"-ei"),"Teema: "+t+(v>0?" 👍":" ✕"))}
+
 // ---- Päivitykset
 // Kotinäytölle lisätyssä sovelluksessa ei ole päivityspainiketta, ja selain voi näyttää vanhaa versiota
 // välimuistista. Siksi sovellus vertaa omaa versiotaan palvelimella olevaan (käynnistyessä, palatessa
 // sovellukseen ja käsin) ja tarjoaa päivitystä. Versio nostetaan jokaisen muutoksen yhteydessä.
-const APP_VERSION="2026-12-06d";
+const APP_VERSION="2026-12-07a";
 $("appVer").textContent=APP_VERSION;
 let updLast=0;
 async function checkUpdate(manual){
@@ -739,7 +760,7 @@ function surprise(){
   let tries=0;
   do{
     const a=pick(pick(anchors()));
-    start={name:a.address||a.name,lat:a.lat,lon:a.lon};
+    start={name:a.address||a.name,lat:a.lat,lon:a.lon,kind:"arvottu"};
     $("startNow").textContent="Lähtöpaikka: "+start.name+" (arvottu).";$("geoNote").textContent="";
     jitter=newJitter();plan(true)
   }while(route.length<4&&++tries<10);
@@ -759,7 +780,7 @@ function shareUrl(){
   return location.origin+location.pathname+"?k="+route.map(p=>encodeURIComponent(p.id)).join(",")+
     "&l="+start.lat.toFixed(5)+","+start.lon.toFixed(5)+"&t="+$("min").value+"&n="+encodeURIComponent(n)}
 $("shareBtn").addEventListener("click",async()=>{
-  track("kierros-jaettu","Jaa kierros");
+  logPlan();track("kierros-jaettu","Jaa kierros");
   if(start.name==="oma sijaintisi"&&!confirm("Kierroksen lähtöpaikkana on nykyinen sijaintisi, ja se näkyy jaettavassa linkissä. Jaetaanko silti?"))return;
   const url=shareUrl(),text=`HelsWalks-kävelykierros: ${route.length} kohdetta, lähtö ${PRIVATE_START.has(start.name)?"kartalla näkyvästä paikasta":start.name}.`;
   // Linkki on itse tekstissä eikä erillisenä url-kenttänä: iPhonen jakovalikon "Kopioi" kopioi muuten
@@ -772,7 +793,7 @@ function openShared(){
   const byId=new Map(P.map(p=>[p.id,p])),ids=q.get("k").split(","),stops=ids.map(id=>byId.get(id)).filter(Boolean);
   const [lat,lon]=(q.get("l")||"").split(",").map(Number);
   if(!stops.length||!isFinite(lat)||!isFinite(lon))return false;
-  start={name:q.get("n")||"jaettu lähtöpaikka",lat,lon};$("startNow").textContent="Lähtöpaikka: "+start.name+".";
+  start={name:q.get("n")||"jaettu lähtöpaikka",lat,lon,kind:"jaettu"};$("startNow").textContent="Lähtöpaikka: "+start.name+".";
   if(+q.get("t")>=10&&+q.get("t")<=120){$("min").value=q.get("t");upd()}
   shared=true;route=stops;walked={geom:null,legs:null,meters:len([start,...stops,start]),routed:false};
   map.fitBounds(L.latLngBounds([start,...stops].map(p=>[p.lat,p.lon])).pad(0.15));
