@@ -28,3 +28,18 @@ Kokeilukiihdyttämön vuoden 2021 kokeilun "Tekoälyavusteinen kävelykierrosopa
 | Osoitehaku (sovelluksessa) | Palvelukartan haku `api.hel.fi/servicemap/v2/search` | CC BY 4.0 |
 | Taustakartta | OpenStreetMap | ODbL |
 | Kävelyreititys (sovelluksessa) | FOSSGIS OSRM `routing.openstreetmap.de/routed-foot` (trip). Selaimesta tulevat haut rajoitettu n. yhteen 10 sekunnissa. Vaihdettavissa `ROUTER`-oliossa (`index.html`). | ODbL (OSM) |
+
+## Lisenssit
+
+**Koodi** (sovellus, työkalut ja GitHub-toiminnot) on avointa lähdekoodia [MIT-lisenssillä](LICENSE), © 2026 Ville Meloni. Sitä saa käyttää, muuttaa ja jakaa vapaasti, kunhan tekijänoikeus- ja lisenssimerkintä säilyy.
+
+**Data ja sisältö** eivät kuulu MIT-lisenssin piiriin, vaan niillä on lähteidensä lisenssit:
+
+| Sisältö | Lisenssi |
+|---|---|
+| Palvelukartan ja kaupungin karttapalvelun aineistot (`data/kohteet.json`) | CC BY 4.0, Helsingin kaupunki |
+| Wikipedia-tekstit (`data/kohteet.json`, kenttä `wikidata.wiki`) | CC BY-SA 4.0, Wikipedian kirjoittajat |
+| Wikidata-tiedot | CC0 |
+| Taideteosten kuvat (HAM, palvelukartta; repossa vain linkit) | vain ei-kaupallinen käyttö [palvelukartan käyttöehtojen](https://www.hel.fi/palvelukarttaws/restpages/) mukaan |
+| Finnan ja Wikimedia Commonsin kuvat (haetaan selaimessa) | kuvakohtainen, näkyy kuvan alla |
+| Leaflet-karttakirjasto (`vendor/leaflet`) | BSD-2-Clause, ks. `vendor/leaflet/LICENSE` |

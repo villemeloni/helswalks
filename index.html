@@ -207,6 +207,7 @@ footer a{color:inherit}
   <tr><td>Data</td><td>Palvelukartta, rakennustiedot, Finna, Kyppi</td><td>Palvelukartta, kaupungin rakennusaineistot ja Finna, tallennettu valmiiksi tiedostoon</td></tr>
   </tbody></table></details>
   <p class="small">Sovellus laskee nimettömiä käyttötilastoja (<a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>): sivun avaukset ja esimerkiksi kävelyn aloitukset ja jaot. Evästeitä tai henkilötietoja ei tallenneta. <a href="#" id="statsToggle"></a></p>
+  <p class="small">Sovelluksen lähdekoodi on avointa (MIT-lisenssi): <a href="https://github.com/villemeloni/helswalks" target="_blank" rel="noopener">github.com/villemeloni/helswalks</a>.</p>
   <p class="small">Versio <span id="appVer"></span> · <a href="#" id="updCheck">Tarkista päivitys</a> <span id="updMsg" aria-live="polite"></span></p>
 </footer>
 
@@ -687,7 +688,7 @@ const timeClass=()=>{const m=+$("min").value;return m<=30?["enintaan-30-min","en
 // Kotinäytölle lisätyssä sovelluksessa ei ole päivityspainiketta, ja selain voi näyttää vanhaa versiota
 // välimuistista. Siksi sovellus vertaa omaa versiotaan palvelimella olevaan (käynnistyessä, palatessa
 // sovellukseen ja käsin) ja tarjoaa päivitystä. Versio nostetaan jokaisen muutoksen yhteydessä.
-const APP_VERSION="2026-12-06c";
+const APP_VERSION="2026-12-06d";
 $("appVer").textContent=APP_VERSION;
 let updLast=0;
 async function checkUpdate(manual){
