@@ -27,7 +27,7 @@ Uusin ensin kunkin otsikon alla. Kun idea toteutetaan, merkitään tila ja PR.
 
 | Idea | Mistä | Tila | Huomioita |
 |---|---|---|---|
-| "Yllätä minut": arvottu 30 min kierros nykyisestä lähtöpaikasta tai arvotusta paikasta Helsingissä | Ville 6.12.2026 | tehty | Arvonta vain paikoista, joiden lähellä on vähintään 5 kohdetta. Linkki joukkoliikennereittiin lähtöpaikkaan. |
+| "Yllätä minut": arvottu 30 min kierros arvotusta paikasta Helsingissä (vaihtoehto "nykyisestä lähtöpaikasta" poistettiin, jotta valintoja ei ole liikaa) | Ville 6.12.2026 | tehty | Arvonta vain paikoista, joiden lähellä on vähintään 5 kohdetta. Linkki joukkoliikennereittiin lähtöpaikkaan. |
 | Arvoituskierros: kohteet paljastuvat yksi kerrallaan perillä | Keskustelu 6.12.2026 | idea | Jatkoa "Yllätä minut" -toiminnolle; navigointi valmiina pohjana. |
 | Jo kävellyt kohteet muistiin ja uusien suosiminen | Keskustelu 6.12.2026 | idea | Puhelimen muistiin (localStorage). |
 | Käyttötilastot (GoatCounter, helswalks.goatcounter.com) ja kytkin omien käyntien poissulkemiseen | Ville 6.12.2026 | tehty | Nimettömät tapahtumat: kävelyn aloitus aikaluokittain, kierroksen jako, jaetun kierroksen avaus, palautelomakkeen avaus. |
