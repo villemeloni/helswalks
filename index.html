@@ -656,7 +656,7 @@ $("speakBtn").addEventListener("click",()=>{
 // Kotinäytölle lisätyssä sovelluksessa ei ole päivityspainiketta, ja selain voi näyttää vanhaa versiota
 // välimuistista. Siksi sovellus vertaa omaa versiotaan palvelimella olevaan (käynnistyessä, palatessa
 // sovellukseen ja käsin) ja tarjoaa päivitystä. Versio nostetaan jokaisen muutoksen yhteydessä.
-const APP_VERSION="2026-12-05c";
+const APP_VERSION="2026-12-05d";
 $("appVer").textContent=APP_VERSION;
 let updLast=0;
 async function checkUpdate(manual){
@@ -696,7 +696,9 @@ function shareUrl(){
 $("shareBtn").addEventListener("click",async()=>{
   if(start.name==="oma sijaintisi"&&!confirm("Kierroksen lähtöpaikkana on nykyinen sijaintisi, ja se näkyy jaettavassa linkissä. Jaetaanko silti?"))return;
   const url=shareUrl(),text=`HelsWalks-kävelykierros: ${route.length} kohdetta, lähtö ${PRIVATE_START.has(start.name)?"kartalla näkyvästä paikasta":start.name}.`;
-  if(navigator.share){try{await navigator.share({title:"HelsWalks-kävelykierros",text,url});return}catch(e){if(e.name==="AbortError")return}}
+  // Linkki on itse tekstissä eikä erillisenä url-kenttänä: iPhonen jakovalikon "Kopioi" kopioi muuten
+  // pelkän tekstin, ja linkki katoaa, kun sen liittää WhatsAppiin tai Signaliin.
+  if(navigator.share){try{await navigator.share({text:text+"\n"+url});return}catch(e){if(e.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(url);$("shareNote").textContent="Linkki kopioitu. Liitä se viestiin tai tallenna muistiin."}
   catch{$("shareNote").innerHTML=`Kopioi linkki: <input readonly value="${esc(url)}" style="width:100%" onfocus="this.select()">`}});
 function openShared(){
