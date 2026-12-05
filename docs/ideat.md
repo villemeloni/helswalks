@@ -27,6 +27,7 @@ Uusin ensin kunkin otsikon alla. Kun idea toteutetaan, merkitään tila ja PR.
 
 | Idea | Mistä | Tila | Huomioita |
 |---|---|---|---|
+| Käyttötilastot (GoatCounter, helswalks.goatcounter.com) ja kytkin omien käyntien poissulkemiseen | Ville 6.12.2026 | tehty | Nimettömät tapahtumat: kävelyn aloitus aikaluokittain, kierroksen jako, jaetun kierroksen avaus, palautelomakkeen avaus. |
 | Kierroksen jakaminen linkkinä ("Jaa kierros") | Ville 5.12.2026 | tehty | Linkissä lähtöpaikka, aika ja kohteet järjestyksessä. Puhelimessa avautuu jakovalikko, muuten linkki kopioidaan. Omaa sijaintia jaettaessa kysytään vahvistus. |
 | Tallennetut kierrokset listana sovelluksessa (ilman linkin tallentamista muualle) | Ville 5.12.2026 | idea | Tallennus puhelimen selaimeen (localStorage). |
 | PWA: asennettavuus kotinäytölle, kuvake, toiminta heikossa verkossa | Alkuperäinen tavoite | idea | manifest, kuvake, service worker. |
