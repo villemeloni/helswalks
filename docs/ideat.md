@@ -27,6 +27,8 @@ Uusin ensin kunkin otsikon alla. Kun idea toteutetaan, merkitään tila ja PR.
 
 | Idea | Mistä | Tila | Huomioita |
 |---|---|---|---|
+| Kierroksen jakaminen linkkinä ("Jaa kierros") | Ville 5.12.2026 | tehty | Linkissä lähtöpaikka, aika ja kohteet järjestyksessä. Puhelimessa avautuu jakovalikko, muuten linkki kopioidaan. Omaa sijaintia jaettaessa kysytään vahvistus. |
+| Tallennetut kierrokset listana sovelluksessa (ilman linkin tallentamista muualle) | Ville 5.12.2026 | idea | Tallennus puhelimen selaimeen (localStorage). |
 | PWA: asennettavuus kotinäytölle, kuvake, toiminta heikossa verkossa | Alkuperäinen tavoite | idea | manifest, kuvake, service worker. |
 | Päivitysilmoitus ja versionumero: sovellus huomaa uuden version ja tarjoaa "Päivitä nyt" -painiketta, alatunnisteessa versio ja "Tarkista päivitys" | Ville 5.12.2026 (kotinäytön sovellus ei päivittynyt) | tehty | Versio (`APP_VERSION` index.html:ssä) nostetaan jokaisen muutoksen yhteydessä. |
 | "Aloita kävely" -painike myös kartan alle | Keskustelu | idea | |

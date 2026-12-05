@@ -160,9 +160,12 @@ footer a{color:inherit}
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="primary" id="walkBtn" hidden>🚶 Aloita kävely</button>
         <button id="speakBtn" hidden>▶ Kuuntele</button>
+        <button id="shareBtn" hidden>🔗 Jaa kierros</button>
         <a id="mapsAll" class="btnlink" href="https://www.google.com/maps" target="_blank" rel="noopener">Avaa kierros karttasovelluksessa ↗</a>
       </div>
     </div>
+    <div class="note" id="sharedNote" hidden></div>
+    <div class="small" id="shareNote" aria-live="polite"></div>
     <div class="note" id="walkNote"></div>
     <div class="small" id="mapsNote"></div>
     <div class="small" id="finnaNote"></div>
@@ -214,8 +217,10 @@ const dist=(a,b)=>crow(a,b)*DETOUR;
 function score(p){let s=BASE[p.type]??1;for(const t of p.tags)s+=(pref[t]||0)*2;return s}
 function len(r){let d=0;for(let i=0;i<r.length-1;i++)d+=dist(r[i],r[i+1]);return d}
 
+let shared=false;  // avattu jaetusta linkistä: kohteet ja järjestys pidetään sellaisinaan
 function plan(){
   if(nav)stopNav();
+  if(shared){shared=false;history.replaceState(null,"",location.pathname);$("sharedNote").hidden=true}
   const budget=+$("min").value,reach=budget*SPEED/2;
   let r=[start,start],pool=P.filter(p=>score(p)>0.5&&dist(start,p)<reach);
   for(;;){let best=null;const L=len(r);
@@ -272,7 +277,7 @@ async function refineRoute(seq){
     let stops=res.order.slice(1).map(i=>pts[i]);
     const crowLen=[start,...stops,start].reduce((s,p,i,a)=>i?s+crow(a[i-1],p):0,0);
     if(crowLen>200)DETOUR=Math.min(1.8,Math.max(1.05,0.5*DETOUR+0.5*res.meters/crowLen));
-    if(mins(res.meters,stops.length)>budget*1.1&&stops.length>1){
+    if(!shared&&mins(res.meters,stops.length)>budget*1.1&&stops.length>1){
       // pudotetaan paikallisesti kohteita, joiden arvo suhteessa niiden vaatimaan kävelyyn on pienin
       let legs=res.legs.slice(),meters=res.meters;
       while(stops.length>1&&mins(meters,stops.length)>budget){
@@ -553,7 +558,7 @@ function guideHtml(p){const g=guideTexts[p.id];if(!g)return"";
 const legTxt=m=>(m<1000?Math.round(m/10)*10+" m":(m/1000).toFixed(1).replace(".",",")+" km")+", "+Math.max(1,Math.round(m/SPEED))+" min";
 function renderStops(){
   owners=photoOwners();
-  $("walkBtn").hidden=!route.length||!!nav;
+  $("walkBtn").hidden=!route.length||!!nav;$("shareBtn").hidden=!route.length;
   const a=$("mapsAll");a.href=gmAll();a.hidden=!route.length;$("speakBtn").hidden=!route.length||!("speechSynthesis" in window);
   $("mapsNote").textContent="Navigointilinkit avaavat Google Mapsin kävelytilassa."+(route.length>10?" Google Maps ottaa reitille enintään 10 kohdetta, joten loppuihin käytä kohteiden omia linkkejä.":"");
   $("stops").innerHTML=route.map((p,i)=>`<li id="stop-${i}"><span class="n">${i+1}</span><h3>${esc(p.name)}</h3>
@@ -651,7 +656,7 @@ $("speakBtn").addEventListener("click",()=>{
 // Kotinäytölle lisätyssä sovelluksessa ei ole päivityspainiketta, ja selain voi näyttää vanhaa versiota
 // välimuistista. Siksi sovellus vertaa omaa versiotaan palvelimella olevaan (käynnistyessä, palatessa
 // sovellukseen ja käsin) ja tarjoaa päivitystä. Versio nostetaan jokaisen muutoksen yhteydessä.
-const APP_VERSION="2026-12-05b";
+const APP_VERSION="2026-12-05c";
 $("appVer").textContent=APP_VERSION;
 let updLast=0;
 async function checkUpdate(manual){
@@ -679,6 +684,36 @@ function enrich(p){const w=p.wikidata;if(!w)return;
     p.sources={...p.sources,wikipedia:{name:"Wikipedia: "+w.wiki.title,url:"https://fi.wikipedia.org/wiki/"+encodeURIComponent(w.wiki.title.replace(/ /g,"_")),license:"CC BY-SA 4.0"}};
     if(p.type==="rakennus")p.facts.unshift(f);else p.facts.push(f)}}
 
+// ---- Kierroksen jakaminen linkkinä
+// Linkissä ovat lähtöpaikka, aika ja kohteiden tunnisteet järjestyksessä. Linkin avaaja saa saman kierroksen;
+// jos hän muuttaa aikaa, teemoja tai lähtöpaikkaa, sovellus suunnittelee uuden kierroksen tavalliseen tapaan.
+const PRIVATE_START=new Set(["oma sijaintisi","kartalta valitsemasi paikka"]);
+function shareUrl(){
+  // pilkut jätetään koodaamatta, jotta linkki pysyy lyhyenä (tunnisteissa on vain kirjaimia, numeroita ja viivoja)
+  const n=PRIVATE_START.has(start.name)?"jaettu lähtöpaikka":start.name;
+  return location.origin+location.pathname+"?k="+route.map(p=>encodeURIComponent(p.id)).join(",")+
+    "&l="+start.lat.toFixed(5)+","+start.lon.toFixed(5)+"&t="+$("min").value+"&n="+encodeURIComponent(n)}
+$("shareBtn").addEventListener("click",async()=>{
+  if(start.name==="oma sijaintisi"&&!confirm("Kierroksen lähtöpaikkana on nykyinen sijaintisi, ja se näkyy jaettavassa linkissä. Jaetaanko silti?"))return;
+  const url=shareUrl(),text=`HelsWalks-kävelykierros: ${route.length} kohdetta, lähtö ${PRIVATE_START.has(start.name)?"kartalla näkyvästä paikasta":start.name}.`;
+  if(navigator.share){try{await navigator.share({title:"HelsWalks-kävelykierros",text,url});return}catch(e){if(e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(url);$("shareNote").textContent="Linkki kopioitu. Liitä se viestiin tai tallenna muistiin."}
+  catch{$("shareNote").innerHTML=`Kopioi linkki: <input readonly value="${esc(url)}" style="width:100%" onfocus="this.select()">`}});
+function openShared(){
+  const q=new URLSearchParams(location.search);if(!q.get("k"))return false;
+  const byId=new Map(P.map(p=>[p.id,p])),ids=q.get("k").split(","),stops=ids.map(id=>byId.get(id)).filter(Boolean);
+  const [lat,lon]=(q.get("l")||"").split(",").map(Number);
+  if(!stops.length||!isFinite(lat)||!isFinite(lon))return false;
+  start={name:q.get("n")||"jaettu lähtöpaikka",lat,lon};$("startNow").textContent="Lähtöpaikka: "+start.name+".";
+  if(+q.get("t")>=10&&+q.get("t")<=120){$("min").value=q.get("t");upd()}
+  shared=true;route=stops;walked={geom:null,legs:null,meters:len([start,...stops,start]),routed:false};
+  map.fitBounds(L.latLngBounds([start,...stops].map(p=>[p.lat,p.lon])).pad(0.15));
+  $("sharedNote").hidden=false;
+  $("sharedNote").textContent=`Avasit jaetun kierroksen: ${stops.length} kohdetta, lähtö ja paluu: ${start.name}.`+
+    (stops.length<ids.length?` ${ids.length-stops.length} kohdetta ei enää löytynyt aineistosta.`:"")+
+    " Jos muutat aikaa, teemoja tai lähtöpaikkaa, sovellus suunnittelee uuden kierroksen.";
+  summary();drawMap();renderStops();routeSoon();return true}
+
 // ---- Datan lataus
 upd();
 // no-cache: selain tarkistaa palvelimelta, onko data muuttunut (muuttumaton data ei lataudu uudelleen)
@@ -688,7 +723,7 @@ Promise.all([fetch("data/kohteet.json",{cache:"no-cache"}).then(r=>r.json()),fet
   const n=k=>P.filter(p=>p.type===k).length;
   $("dataInfo").textContent=`${P.length} kohdetta alueelta ${d.area.name}: ${n("taide")} julkista taideteosta, ${n("museo")} museota, ${n("kirkko")} kirkkoa ja ${n("rakennus")} suojeltua rakennusta. Haettu ${d.generated}.${d.status?.finna==="ok"?"":" Historialliset kuvat haetaan Finnasta reitin kohteille sivua käytettäessä."}`;
   AREA=d.area;$("startNow").textContent="Lähtöpaikka: "+start.name+".";
-  renderChips();drawAll();plan()}).catch(e=>{$("dataInfo").textContent="Aineiston lataus epäonnistui. Avaa sivu verkko-osoitteen kautta (ei tiedostona).";console.error(e)});
+  renderChips();drawAll();if(!openShared())plan()}).catch(e=>{$("dataInfo").textContent="Aineiston lataus epäonnistui. Avaa sivu verkko-osoitteen kautta (ei tiedostona).";console.error(e)});
 }
 </script>
 </body>
