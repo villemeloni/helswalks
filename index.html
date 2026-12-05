@@ -125,6 +125,15 @@ footer a{color:inherit}
 <main class="app">
 <div class="ctrl">
   <section class="panel">
+    <h2>🎲 Yllätä minut</h2>
+    <div class="note">Sovellus arpoo 30 minuutin kierroksen. Jokainen painallus antaa uuden.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="primary" id="surpriseFar">Vie minut jonnekin päin Helsinkiä</button>
+      <button id="surpriseHere">Yllätä minut nykyisestä lähtöpaikasta</button>
+    </div>
+    <div class="note" id="surpriseNote" aria-live="polite"></div>
+  </section>
+  <section class="panel">
     <h2><span class="step">1</span>Paljonko sinulla on aikaa?</h2>
     <div class="time"><b id="minOut">30</b><span>minuuttia</span></div>
     <input id="min" type="range" min="10" max="120" step="5" value="30" aria-label="Kävelyyn käytettävä aika minuutteina">
@@ -223,7 +232,11 @@ function score(p){let s=BASE[p.type]??1;for(const t of p.tags)s+=(pref[t]||0)*2;
 function len(r){let d=0;for(let i=0;i<r.length-1;i++)d+=dist(r[i],r[i+1]);return d}
 
 let shared=false;  // avattu jaetusta linkistä: kohteet ja järjestys pidetään sellaisinaan
-function plan(){
+// "Yllätä minut": jokaiselle kohteelle satunnainen painokerroin, ja saman tyypin kohteita vähemmän peräkkäin,
+// jotta kierroksessa on vaihtelua. Tavallinen suunnittelu (aika, teemat, lähtöpaikka) poistaa arvonnan.
+let jitter=null;
+function plan(keepJitter){
+  if(!keepJitter){jitter=null;$("surpriseNote").textContent=""}
   if(nav)stopNav();
   if(shared){shared=false;history.replaceState(null,"",location.pathname);$("sharedNote").hidden=true}
   const budget=+$("min").value,reach=budget*SPEED/2;
@@ -232,7 +245,9 @@ function plan(){
     for(const p of pool){if(r.includes(p))continue;
       for(let i=0;i<r.length-1;i++){const add=dist(r[i],p)+dist(p,r[i+1])-dist(r[i],r[i+1]);
         const mins=(L+add)/SPEED+(r.length-1)*DWELL;
-        if(mins>budget)continue;const v=score(p)/(add+60);
+        if(mins>budget)continue;
+        let v=score(p)/(add+60);
+        if(jitter){v*=jitter.get(p.id);for(const q of r)if(q.type===p.type)v*=0.6}
         if(!best||v>best.v)best={p,i,v}}}
     if(!best)break;r.splice(best.i+1,0,best.p)}
   let imp=true;while(imp){imp=false;
@@ -675,7 +690,7 @@ const timeClass=()=>{const m=+$("min").value;return m<=30?["enintaan-30-min","en
 // Kotinäytölle lisätyssä sovelluksessa ei ole päivityspainiketta, ja selain voi näyttää vanhaa versiota
 // välimuistista. Siksi sovellus vertaa omaa versiotaan palvelimella olevaan (käynnistyessä, palatessa
 // sovellukseen ja käsin) ja tarjoaa päivitystä. Versio nostetaan jokaisen muutoksen yhteydessä.
-const APP_VERSION="2026-12-06a";
+const APP_VERSION="2026-12-06b";
 $("appVer").textContent=APP_VERSION;
 let updLast=0;
 async function checkUpdate(manual){
@@ -702,6 +717,38 @@ function enrich(p){const w=p.wikidata;if(!w)return;
     const f={text:w.wiki.text,source:"wikipedia"};
     p.sources={...p.sources,wikipedia:{name:"Wikipedia: "+w.wiki.title,url:"https://fi.wikipedia.org/wiki/"+encodeURIComponent(w.wiki.title.replace(/ /g,"_")),license:"CC BY-SA 4.0"}};
     if(p.type==="rakennus")p.facts.unshift(f);else p.facts.push(f)}}
+
+// ---- Yllätä minut
+const newJitter=()=>new Map(P.map(p=>[p.id,0.25+Math.random()*1.5]));
+// Arvottavat lähtöpaikat: kohteet, joiden lähellä (500 m) on vähintään viisi muuta kohdetta, jolloin
+// 30 minuutissa ehtii useaan. Arvonta tehdään ensin noin 0,5 km ruuduista, jotta tiheä keskusta ei
+// vie kaikkia arvontoja, ja sitten ruudun sisältä.
+let anchorCells=null;
+function anchors(){
+  if(anchorCells)return anchorCells;
+  const cells=new Map();
+  for(const a of P){let n=0;for(const p of P)if(p!==a&&crow(a,p)<500&&++n>=5)break;
+    if(n<5)continue;const k=Math.floor(a.lon/0.01)+":"+Math.floor(a.lat/0.005);
+    if(!cells.has(k))cells.set(k,[]);cells.get(k).push(a)}
+  return anchorCells=[...cells.values()]}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function surprise(far){
+  if(nav)return;
+  $("min").value=30;upd();
+  let tries=0;
+  do{
+    if(far){const a=pick(pick(anchors()));
+      start={name:a.address||a.name,lat:a.lat,lon:a.lon};
+      $("startNow").textContent="Lähtöpaikka: "+start.name+" (arvottu).";$("geoNote").textContent=""}
+    jitter=newJitter();plan(true)
+  }while(far&&route.length<4&&++tries<10);
+  map.fitBounds(L.latLngBounds([start,...route].map(p=>[p.lat,p.lon])).pad(0.15));
+  $("surpriseNote").innerHTML=far?`Arvottu lähtöpaikka: <b>${esc(start.name)}</b>. <a href="https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=${start.lat.toFixed(5)},${start.lon.toFixed(5)}" target="_blank" rel="noopener">Reitti lähtöpaikkaan joukkoliikenteellä ↗</a>`:
+    "Arvottu kierros lähtöpaikasta "+esc(start.name)+".";
+  if(matchMedia("(max-width:860px)").matches)document.querySelector(".mapwrap").scrollIntoView({behavior:"smooth",block:"start"});
+  track(far?"yllata-jonnekin":"yllata-tasta",far?"Yllätä minut: jonnekin päin Helsinkiä":"Yllätä minut: nykyisestä lähtöpaikasta")}
+$("surpriseFar").addEventListener("click",()=>surprise(true));
+$("surpriseHere").addEventListener("click",()=>surprise(false));
 
 // ---- Kierroksen jakaminen linkkinä
 // Linkissä ovat lähtöpaikka, aika ja kohteiden tunnisteet järjestyksessä. Linkin avaaja saa saman kierroksen;
