@@ -7,6 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<!-- Nimettömät käyttötilastot (GoatCounter): ei evästeitä eikä henkilötietoja. Polkuna vain sivun osoite
+     ilman kyselyosaa, jotta jaettujen kierrosten tiedot eivät päädy tilastoihin. -->
+<script>window.goatcounter={path:()=>location.pathname};</script>
+<script data-goatcounter="https://helswalks.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
 <style>
 /* VOICE: kävelevä opas, lämmin ja selkeä kaupunkipalvelu
@@ -196,6 +200,7 @@ footer a{color:inherit}
   <tr><td>Lähtöpaikka</td><td>Oma sijainti</td><td>Oma sijainti, osoitehaku (palvelukartta), kartta tai valmis paikka</td></tr>
   <tr><td>Data</td><td>Palvelukartta, rakennustiedot, Finna, Kyppi</td><td>Palvelukartta, kaupungin rakennusaineistot ja Finna, tallennettu valmiiksi tiedostoon</td></tr>
   </tbody></table></details>
+  <p class="small">Sovellus laskee nimettömiä käyttötilastoja (<a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>): sivun avaukset ja esimerkiksi kävelyn aloitukset ja jaot. Evästeitä tai henkilötietoja ei tallenneta. <a href="#" id="statsToggle"></a></p>
   <p class="small">Versio <span id="appVer"></span> · <a href="#" id="updCheck">Tarkista päivitys</a> <span id="updMsg" aria-live="polite"></span></p>
 </footer>
 
@@ -604,6 +609,7 @@ function startNav(){
   if(!route.length)return;
   if(!walked.routed&&!walked.failed){$("walkNote").textContent="Odota hetki, kävelyreittiä haetaan vielä.";return}
   if(!("geolocation" in navigator)||!window.isSecureContext){$("walkNote").textContent="Navigointi tarvitsee sijainnin, joka toimii vain https-osoitteessa ja sijaintia tukevassa selaimessa.";return}
+  {const [slug,label]=timeClass();track("kavely-aloitettu-"+slug,"Kävely aloitettu, aika "+label)}
   $("walkNote").textContent="";
   nav={i:0,last:-1,wake:null,timer:setInterval(()=>nav&&updateNav(),3000)};  // tarkistus myös paikallaan seistessä
   if(watchId===null)watchId=navigator.geolocation.watchPosition(showMe,err=>{if(nav)$("navInfo").textContent=GEO_ERR[err.code]||"Sijaintia ei saatu."},{enableHighAccuracy:true,maximumAge:5000});
@@ -652,11 +658,24 @@ $("speakBtn").addEventListener("click",()=>{
   parts.forEach((t,i)=>{const u=new SpeechSynthesisUtterance(t);u.lang="fi-FI";if(voice)u.voice=voice;if(i===parts.length-1)u.onend=()=>$("speakBtn").textContent="▶ Kuuntele";speechSynthesis.speak(u)});
   $("speakBtn").textContent="■ Lopeta"});
 
+// ---- Käyttötilastot (GoatCounter, nimettömät tapahtumat)
+// "skipgc" on GoatCounterin oma asetus: kun se on päällä, tämän laitteen käyntejä ei lasketa.
+const statsOff=()=>{try{return localStorage.getItem("skipgc")==="t"}catch{return false}};
+// laskentaskripti latautuu taustalla: jos se ei ole vielä valmis, yritetään uudelleen hetken päästä
+function track(name,title,tries=0){if(statsOff())return;
+  if(!window.goatcounter?.count){if(tries<20)setTimeout(()=>track(name,title,tries+1),500);return}
+  try{window.goatcounter.count({path:name,title:title||name,event:true})}catch{}}
+function statsLabel(){$("statsToggle").textContent=statsOff()?"Tämän laitteen käyntejä ei lasketa. Ota laskenta takaisin käyttöön.":"Älä laske tämän laitteen käyntejä (esim. omat testikäynnit)."}
+$("statsToggle").addEventListener("click",e=>{e.preventDefault();try{statsOff()?localStorage.removeItem("skipgc"):localStorage.setItem("skipgc","t")}catch{}statsLabel()});
+statsLabel();
+document.addEventListener("click",e=>{if(e.target.closest('a[href^="https://forms.gle/"]'))track("palaute-avattu","Palautelomake avattu")});
+const timeClass=()=>{const m=+$("min").value;return m<=30?["enintaan-30-min","enintään 30 min"]:m<=60?["31-60-min","31–60 min"]:["yli-60-min","yli 60 min"]};
+
 // ---- Päivitykset
 // Kotinäytölle lisätyssä sovelluksessa ei ole päivityspainiketta, ja selain voi näyttää vanhaa versiota
 // välimuistista. Siksi sovellus vertaa omaa versiotaan palvelimella olevaan (käynnistyessä, palatessa
 // sovellukseen ja käsin) ja tarjoaa päivitystä. Versio nostetaan jokaisen muutoksen yhteydessä.
-const APP_VERSION="2026-12-05d";
+const APP_VERSION="2026-12-06a";
 $("appVer").textContent=APP_VERSION;
 let updLast=0;
 async function checkUpdate(manual){
@@ -694,6 +713,7 @@ function shareUrl(){
   return location.origin+location.pathname+"?k="+route.map(p=>encodeURIComponent(p.id)).join(",")+
     "&l="+start.lat.toFixed(5)+","+start.lon.toFixed(5)+"&t="+$("min").value+"&n="+encodeURIComponent(n)}
 $("shareBtn").addEventListener("click",async()=>{
+  track("kierros-jaettu","Jaa kierros");
   if(start.name==="oma sijaintisi"&&!confirm("Kierroksen lähtöpaikkana on nykyinen sijaintisi, ja se näkyy jaettavassa linkissä. Jaetaanko silti?"))return;
   const url=shareUrl(),text=`HelsWalks-kävelykierros: ${route.length} kohdetta, lähtö ${PRIVATE_START.has(start.name)?"kartalla näkyvästä paikasta":start.name}.`;
   // Linkki on itse tekstissä eikä erillisenä url-kenttänä: iPhonen jakovalikon "Kopioi" kopioi muuten
@@ -714,7 +734,7 @@ function openShared(){
   $("sharedNote").textContent=`Avasit jaetun kierroksen: ${stops.length} kohdetta, lähtö ja paluu: ${start.name}.`+
     (stops.length<ids.length?` ${ids.length-stops.length} kohdetta ei enää löytynyt aineistosta.`:"")+
     " Jos muutat aikaa, teemoja tai lähtöpaikkaa, sovellus suunnittelee uuden kierroksen.";
-  summary();drawMap();renderStops();routeSoon();return true}
+  summary();drawMap();renderStops();routeSoon();track("jaettu-kierros-avattu","Jaettu kierros avattu");return true}
 
 // ---- Datan lataus
 upd();
