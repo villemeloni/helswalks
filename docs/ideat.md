@@ -7,6 +7,7 @@ Uusin ensin kunkin otsikon alla. Kun idea toteutetaan, merkitään tila ja PR.
 
 | Idea | Mistä | Tila | Huomioita |
 |---|---|---|---|
+| Sovellus myös Espoon alueelle | Työkaverin palaute (Teams) 9.12.2026 | idea | Palvelukartassa Espoosta vain 10 museota ja 3 kirkkoa, ei julkisia taideteoksia. Selvitettävä Espoon omat avoimet aineistot (julkinen taide, suojellut rakennukset). Wikidata, Wikipedia, Finna, Commons ja reititys toimivat sellaisinaan. |
 | Lisää historiallisia kohteita Vanhankaupunginlahdelle ja Arabianrantaan (Helsingin perustamispaikka) | Käyttäjäpalaute 4.12.2026 | idea | Mahdolliset lähteet: Museoviraston muinaisjäännösrekisteri (esim. Vanhankaupungin kirkon raunio), Wikidatan historialliset paikat, palvelukartan muistomerkit ja -laatat. Selvitetään ensin, mitä löytyy. |
 | "Lue lisää kirjastosta": kohteen aiheesta kertovat kirjat Helmet-kirjastoista, linkki saatavuuteen ja varaukseen | Ville 4.12.2026 ([HRI: Helmet-kirjastojen aineistoluettelot](https://hri.fi/data/fi/dataset/helmet-kirjastojen-aineistoluettelot)) | idea | Todennäköisesti helpoin Finnan asiasanahaulla (Helmet on Finnassa). Tarkistetaan ensin aineiston sisältö. |
 | Rakennusten nimi Wikidatasta, kuvaus Wikipedian johdannosta, suojelumääräys tiiviisti avattavana | Ville 5.12.2026 (rakennusrekisterin teksti yksitoikkoista) | tehty | Wikipedia-teksti kaikille Wikidataan yhdistetyille kohteille, joilla on suomenkielinen artikkeli. |
